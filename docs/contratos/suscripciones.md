@@ -35,6 +35,10 @@ Las consultas devuelven `disponibles` y `bloqueos` para indicar si falta activar
 
 ## Confirmación y conciliación
 
+Los cargos verificados pueden tener prefijo `ch_` o `py_`. Las facturas, pagos y reembolsos conservan el identificador original de Stripe.
+
+Como respaldo de desarrollo, `STRIPE_LOCAL_RECONCILIATION_ENABLED=true` consulta los eventos auténticos de la API de Stripe cada 30 segundos y aplica el mismo servicio transaccional. La opción está desactivada por defecto y solo funciona en `NODE_ENV=development`, con Sandbox habilitado. No agrega rutas públicas ni acepta una confirmación enviada por el cliente. Recupera hasta 30 días de eventos, con un límite de 1.000 por ventana y deduplicación por evento y factura. En producción se utiliza el webhook firmado. [Configuración y recuperación local](../stripe/README.md).
+
 `POST /api/v1/webhooks/stripe` verifica la firma sobre el cuerpo original. Rechaza eventos de modo real antes de consultar al proveedor. Para facturas agrega únicamente los campos necesarios y verifica el vínculo entre Customer, suscripción de Sandbox y la cuenta. El procesamiento de un evento y la actualización de pagos y vigencia se guardan en una transacción. Las facturas y eventos duplicados conservan un único registro.
 
 El retorno `?checkout=retorno` invita a consultar el estado. Confirmar una compra o una renovación requiere una factura respaldada por un pago válido. Las facturas fallidas se registran sin ampliar el acceso. Los aumentos dentro del mismo ciclo se aplican tras cobrar la diferencia prorrateada. Las reducciones y los cambios de periodicidad se programan al próximo corte sin crédito. Si la cuenta rebasa los límites del nuevo plan antes del corte, se conservan los registros y se bloquean nuevas altas hasta volver al límite. CuidaRed conserva el historial si la suscripción se cancela o cambia el titular. Una transferencia valida primero el destinatario y programa en Stripe el fin de la renovación anterior antes de actualizar la titularidad.

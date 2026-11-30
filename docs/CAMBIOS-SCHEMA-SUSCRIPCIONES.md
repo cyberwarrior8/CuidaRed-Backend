@@ -2,6 +2,18 @@
 
 Registro recibido de `origin/Integracion` el 25/11/2026. Se separa para conservar la eliminación local previa del documento histórico sin perder las entradas nuevas CUIDARED-013 a CUIDARED-018. Este pull no vuelve a aplicar las migraciones ni modifica Supabase.
 
+## CUIDARED-019 — Confirmación de cargos con prefijo `py_`
+
+**Estado: aplicado y verificado.** El usuario autorizó el 29/11/2026 «Sí, aplicar la corrección y recuperar los dos pagos». Supabase registró la versión `20261129165558`. La investigación confirmó en Stripe dos Checkouts de Sandbox completos y pagados, cuyos eventos no habían llegado a CuidaRed. Uno tiene un cargo `py_`; la API y las restricciones solo admitían `ch_`. [Migración aplicada](../supabase/migrations/20261129165558_fase_8h_cargos_stripe_py_cuidared_019.sql).
+
+**Alcance.** Amplía las restricciones `pago_stripe_cargo_id_check` y `stripe_reembolso_cargo_id_check` para los dos prefijos. En `cuidared_api.api_stripe_procesar_evento` sustituye únicamente esa misma validación y conserva la definición instalada, los permisos, RLS y las comprobaciones de cuenta, factura, importe y vigencia. No modifica tarifas ni marca cuentas activas directamente. La migración falla si encuentra una definición inesperada y se ejecuta en una transacción.
+
+**Validación.** Migración y seis suites SQL de suscripciones aprobadas en PostgreSQL local desechable (PGlite), incluyendo el registro del cargo `py_`, la activación por factura, deduplicación y permisos. Las pruebas del backend comprueban aceptación de `py_` verificado, rechazo de prefijos desconocidos y seguimiento de reembolsos con ambos prefijos. Los dos eventos reales se validaron primero sin escrituras con `npm run stripe:recuperar -- evt_ID`.
+
+**Recuperación aplicada.** Tras la autorización se ejecutó la herramienta con `--aplicar` para los dos eventos `invoice.paid` ya recuperados desde la API autenticada de Stripe. Se conserva el importe y el período facturados; las reglas transaccionales existentes registraron el pago y activaron el acceso. La verificación alojada confirmó las cuentas 3 y 5 activas, sus intentos completados y un solo pago completado por cuenta. Se conserva el registro de factura, evento y cargo. No se inició ningún cobro nuevo. Fundación Hola mantiene Operación Base hasta el 28/12/2026; Familia Feliz, Básico Familiar hasta el 29/12/2026.
+
+**Reversión.** Restaurar las validaciones anteriores exigiría revisar primero cualquier cargo `py_` registrado; no se deben borrar pagos ni cambiar sus identificadores para forzar la reversión. La herramienta local de eventos puede detenerse sin modificar el historial ya confirmado.
+
 ## CUIDARED-018 — Verificación de la versión de la tarifa
 
 **Estado: aplicado y verificado.** El usuario autorizó la aplicación con «Aprobar y aplicar en Supabase». Supabase CuidaRed registró la versión `20261125051832` el 25/11/2026. Alcance ID08 y RF-20. [Migración aplicada](../supabase/migrations/20261125051832_fase_8g_version_tarifas_stripe_cuidared_018.sql) · [Propuesta SQL](propuestas/fase-8g-version-tarifas-stripe.sql)

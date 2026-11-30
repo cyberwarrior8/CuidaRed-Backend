@@ -411,6 +411,45 @@ describe('RF-11: listado y detalle de miembros', () => {
 });
 
 describe('RF-11: invitar miembros', () => {
+  it('autoriza los adultos antes de invitar al familiar que ya tiene identidad', async () => {
+    const adulto = 'a071ce25-7f40-4c45-b5ba-dbc6a0011234';
+    const preparar = vi.fn(async () => ({ usuario_existe: true }));
+    const agregar = vi.fn(async () => miembro({ rol: 'familiar', estado: 'pendiente' }));
+    const { app, adminGateway } = setup({
+      ctx: contexto({ tipo: 'organizacion', rol: 'administrador' }),
+      rpc: {
+        api_preparar_invitacion_con_adultos: preparar,
+        api_agregar_miembro_con_adultos: agregar,
+      },
+    });
+    await http(app, 'post', '/cuentas/7/miembros')
+      .send({ ...invitacion, rol: 'familiar', adultos_ids: [adulto] })
+      .expect(201);
+    expect(adminGateway.inviteUser).not.toHaveBeenCalled();
+    expect(preparar).toHaveBeenCalledWith(
+      expect.objectContaining({ p_cuenta_id: '7', p_rol: 'familiar', p_adultos: [adulto] }),
+    );
+    expect(agregar).toHaveBeenCalledWith(
+      expect.objectContaining({ p_adultos: [adulto] }),
+      expect.any(Object),
+    );
+    expect(preparar.mock.invocationCallOrder[0]).toBeLessThan(agregar.mock.invocationCallOrder[0]);
+  });
+  it('un adulto no autorizado impide crear la identidad y la membresía', async () => {
+    const { app, adminGateway, llamadas } = setup({
+      ctx: contexto({ tipo: 'organizacion', rol: 'administrador' }),
+      rpc: { api_preparar_invitacion_con_adultos: rechaza(mapRpcError({ code: 'P0002' })) },
+    });
+    await http(app, 'post', '/cuentas/7/miembros')
+      .send({
+        ...invitacion,
+        rol: 'familiar',
+        adultos_ids: ['a071ce25-7f40-4c45-b5ba-dbc6a0011234'],
+      })
+      .expect(404);
+    expect(adminGateway.inviteUser).not.toHaveBeenCalled();
+    expect(llamadas('api_agregar_miembro_con_adultos')).toHaveLength(0);
+  });
   const rpcInvitar = (existe, extra = {}) => ({
     api_preparar_invitacion: vi.fn(async () => ({ usuario_existe: existe })),
     api_agregar_miembro: vi.fn(async () => miembro({ estado: 'pendiente' })),

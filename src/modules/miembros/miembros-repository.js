@@ -34,22 +34,32 @@ export function createMiembrosRepository({ rpc }) {
       );
     },
     /** Paso 1 de la invitación: autoriza, valida rol y límites y dice si la persona ya tiene perfil. */
-    async prepararInvitacion(cuentaId, { correo, cedula, rol }) {
-      const raw = await rpc('api_preparar_invitacion', {
-        p_cuenta_id: cuentaId,
-        p_correo: correo,
-        p_cedula: cedula,
-        p_rol: rol,
-      });
+    async prepararInvitacion(cuentaId, { correo, cedula, rol, adultos_ids }) {
+      const raw = await rpc(
+        adultos_ids ? 'api_preparar_invitacion_con_adultos' : 'api_preparar_invitacion',
+        {
+          p_cuenta_id: cuentaId,
+          p_correo: correo,
+          p_cedula: cedula,
+          p_rol: rol,
+          ...(adultos_ids ? { p_adultos: adultos_ids } : {}),
+        },
+      );
       if (typeof raw?.usuario_existe !== 'boolean') throw unavailable();
       return raw.usuario_existe;
     },
     /** Paso 2: crea la membresía pendiente. La persona se resuelve por correo y cédula, nunca por un id del cliente. */
-    async agregarMiembro(cuentaId, { correo, cedula, rol }) {
+    async agregarMiembro(cuentaId, { correo, cedula, rol, adultos_ids }) {
       return readMiembro(
         await rpc(
-          'api_agregar_miembro',
-          { p_cuenta_id: cuentaId, p_correo: correo, p_cedula: cedula, p_rol: rol },
+          adultos_ids ? 'api_agregar_miembro_con_adultos' : 'api_agregar_miembro',
+          {
+            p_cuenta_id: cuentaId,
+            p_correo: correo,
+            p_cedula: cedula,
+            p_rol: rol,
+            ...(adultos_ids ? { p_adultos: adultos_ids } : {}),
+          },
           conflict,
         ),
       );

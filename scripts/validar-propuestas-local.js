@@ -36,7 +36,8 @@ const webPush = soloArg === '--solo=web-push';
 const soloVisitas = soloArg === '--solo=visitas';
 const soloReportes = soloArg === '--solo=reportes';
 const soloSuscripciones = soloArg === '--solo=suscripciones';
-const baseActual = soloReportes || soloSuscripciones;
+const soloCuidados = soloArg === '--solo=cuidados';
+const baseActual = soloReportes || soloSuscripciones || soloCuidados;
 const baseDeAlertas = fasesCincoSeis || webPush || soloVisitas || baseActual;
 const soloIntegracion = !soloArg || soloArg === '--solo=integracion';
 const solo =
@@ -49,14 +50,17 @@ const migracionVisitas = (nombre) =>
     nombre,
   );
 const migracionReportes = (nombre) => /^\d{14}_fase_7_reportes_cuidared_012\.sql$/.test(nombre);
+const migracionCuidados = (nombre) =>
+  /^\d{14}_seguimiento_integral_cuidados_cuidared_020\.sql$/.test(nombre);
 const migracionSuscripciones = (nombre) =>
-  /^\d{14}_fase_8(?:(?:_suscripciones|b_backoffice)_cuidared_013|c_retirar_plan_gratuito_cuidared_014|d_catalogo_cupos_cuidared_015|e_reportes_integral_cuidared_016|f_planes_organizacion_cuidared_017|g_version_tarifas_stripe_cuidared_018)\.sql$/.test(
+  /^\d{14}_fase_8(?:(?:_suscripciones|b_backoffice)_cuidared_013|c_retirar_plan_gratuito_cuidared_014|d_catalogo_cupos_cuidared_015|e_reportes_integral_cuidared_016|f_planes_organizacion_cuidared_017|g_version_tarifas_stripe_cuidared_018|h_cargos_stripe_py_cuidared_019)\.sql$/.test(
     nombre,
   );
 const esMigracionPosterior = (nombre) =>
   migracionVisitas(nombre) ||
   migracionReportes(nombre) ||
   migracionSuscripciones(nombre) ||
+  migracionCuidados(nombre) ||
   /^\d{14}_(?:backoffice(?:_tareas|_alertas_compatibilidad|_prueba_siete_dias|_supervision_plataforma|_soporte_eliminacion_usuarios)?|(?:fases_5_y_6|cron_alertas)_cuidared_009|web_push_cuidared_010|alertas_necesidades_prioritarias_cuidared_011)\.sql$/.test(
     nombre,
   );
@@ -70,21 +74,23 @@ const esMigracionBase = (nombre) =>
 const esPruebaSeleccionada = (n) =>
   /^pruebas-.*\.sql$/.test(n) &&
   (n === 'pruebas-00-ayudas.sql' ||
-    (baseActual
-      ? (soloReportes ? /^pruebas-7-.*\.sql$/ : /^pruebas-8[a-z]?-.*\.sql$/).test(n)
-      : soloVisitas
-        ? /^pruebas-visitas-(?:publicas|seguimiento|institucionales|avisos|confirmacion-aportes)\.sql$/.test(
-            n,
-          )
-        : webPush
-          ? ['pruebas-web-push.sql', 'pruebas-web-push-entregas.sql'].includes(n)
-          : fasesCincoSeis
-            ? /^(?:pruebas-fase-5|pruebas-[56][a-z]?-.*)\.sql$/.test(n)
-            : soloCierre
-              ? n === 'pruebas-cierre-2-4.sql'
-              : soloIntegracion
-                ? n === 'pruebas-integracion-2-4.sql'
-                : incluido(n.slice(8))));
+    (soloCuidados
+      ? n === 'pruebas-cuidados-020.sql'
+      : baseActual
+        ? (soloReportes ? /^pruebas-7-.*\.sql$/ : /^pruebas-8[a-z]?-.*\.sql$/).test(n)
+        : soloVisitas
+          ? /^pruebas-visitas-(?:publicas|seguimiento|institucionales|avisos|confirmacion-aportes)\.sql$/.test(
+              n,
+            )
+          : webPush
+            ? ['pruebas-web-push.sql', 'pruebas-web-push-entregas.sql'].includes(n)
+            : fasesCincoSeis
+              ? /^(?:pruebas-fase-5|pruebas-[56][a-z]?-.*)\.sql$/.test(n)
+              : soloCierre
+                ? n === 'pruebas-cierre-2-4.sql'
+                : soloIntegracion
+                  ? n === 'pruebas-integracion-2-4.sql'
+                  : incluido(n.slice(8))));
 const env = { ...process.env, PGHOST: host, PGUSER: process.env.PGUSER ?? 'postgres' };
 // Evita que libpq priorice una dirección o un servicio remoto sobre PGHOST.
 delete env.PGHOSTADDR;
@@ -167,9 +173,21 @@ try {
       (nombre) =>
         esMigracionPosterior(nombre) &&
         !soloProgramaCron(nombre) &&
-        (soloSuscripciones || !migracionSuscripciones(nombre)),
+        !migracionCuidados(nombre) &&
+        (soloCuidados || soloSuscripciones || !migracionSuscripciones(nombre)),
     ))
       ejecutarArchivo(f, f.slice(raiz.length));
+  }
+  if (soloCuidados) {
+    const aplicada = ordenados(join(raiz, 'supabase/migrations'), migracionCuidados).at(-1);
+    const fuente = aplicada ?? join(raiz, 'docs/propuestas/cuidared-020-seguimiento-integral.sql');
+    const temporal = join(tmp, 'cuidados-020.sql');
+    // PostgreSQL local no incluye Supabase Cron: las reglas y RPC se prueban sin programar trabajos remotos.
+    writeFileSync(
+      temporal,
+      readFileSync(fuente, 'utf8').replace(/^create extension if not exists pg_cron;$/gm, ''),
+    );
+    ejecutarArchivo(temporal, 'CUIDARED-020 (sin pg_cron local)');
   }
   for (const f of ordenados(join(raiz, 'docs/propuestas'), (n) =>
     soloVisitas

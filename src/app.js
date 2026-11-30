@@ -25,6 +25,7 @@ import { createEnvejecientesRouter } from './modules/envejecientes/envejecientes
 import { createMiembrosRouter } from './modules/miembros/miembros-routes.js';
 import { createMisMembresiasRouter } from './modules/miembros/mis-membresias-routes.js';
 import { createNecesidadesRouter } from './modules/necesidades/necesidades-routes.js';
+import { createCuidadosRouter } from './modules/cuidados/cuidados-routes.js';
 import { createSeguimientoRouter } from './modules/seguimiento/seguimiento-routes.js';
 import { createSyncRouter } from './modules/sync/sync-routes.js';
 import { createSoporteRouter } from './modules/soporte/soporte-routes.js';
@@ -142,6 +143,7 @@ export function createApp({
   enCuenta.use(createVisitasRouter(deps));
   enCuenta.use(createAgendaRouter(deps));
   enCuenta.use(createNecesidadesRouter(deps));
+  enCuenta.use(createCuidadosRouter(deps));
   enCuenta.use(createAlertasRouter(deps));
   enCuenta.use(createReportesRouter(deps));
   enCuenta.use(createSuscripcionesRouter(deps));
@@ -161,6 +163,12 @@ export function createApp({
     const status = known ? error.status : 500;
     const code = known ? error.code : 'INTERNAL_ERROR';
     res.locals.errorCode = code;
+    if (status >= 500)
+      res.locals.diagnosticoDependencia = {
+        dependencia: error.dependency,
+        estado: error.upstreamStatus,
+        codigo: error.upstreamCode,
+      };
     if (!known) res.locals.unexpectedError = error;
     audit({
       requestId: res.locals.requestId,

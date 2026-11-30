@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "node --watch src/server.js",
+    "stripe:recuperar": "node scripts/stripe-recuperar-evento.js",
     "start": "node src/server.js",
     "web-push:worker": "node scripts/web-push-worker.js",
     "visitas:correo": "node scripts/verificar-correo-visitas.js",

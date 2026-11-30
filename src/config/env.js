@@ -58,6 +58,10 @@ const schema = z
       .regex(/^whsec_[A-Za-z0-9]+$/)
       .optional(),
     STRIPE_SANDBOX_PRODUCTS_JSON: z.string().optional(),
+    STRIPE_LOCAL_RECONCILIATION_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
   })
   .refine((env) => !env.WEB_PUSH_ENABLED || !!env.WEB_PUSH_PUBLIC_KEY, {
     path: ['WEB_PUSH_PUBLIC_KEY'],

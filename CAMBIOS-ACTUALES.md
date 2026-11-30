@@ -1,5 +1,40 @@
 # Cambios actuales
 
+## 30/11/2026 — CUIDARED-020 aplicada en Supabase
+
+- Aplicada con la autorización explícita «aplica Cuidared-020» como `20261130101256_seguimiento_integral_cuidados_cuidared_020`. La migración local y la propuesta aprobada tienen el mismo SHA-256; se conserva la propuesta original.
+- Verificados RLS y revocación de acceso directo en las cuatro tablas privadas, permisos y `search_path` de las 13 RPC, políticas limitadas de Storage y bucket de evidencias privado. PostgREST reconoce las funciones nuevas. No aparecen nuevos avisos de seguridad de nivel WARN.
+- Trabajo de recurrencia activo cada diez minutos. Mantenimiento manual comprobado sin generar datos, al no haber planes; primera ejecución automática todavía sin registro al verificar. La migración aplicada pasó la suite SQL funcional local.
+- La sesión anterior de la cuenta que reportó errores estaba vencida. Para completar la prueba interactiva, iniciar sesión de nuevo y recargar la PWA con backend/frontend actualizados. No se crean sesiones ni pacientes de prueba en Supabase. Detalles en `docs/CAMBIOS-SCHEMA-CUIDARED-020.md`.
+
+## 30/11/2026 — Diagnóstico de dependencias y recuperación de Stripe
+
+- Los request_id reportados constan como GET 503 en los logs persistentes. La ruta anterior ocultaba los nombres de módulos y faltaba diagnóstico RPC. La inspección remota de solo lectura confirmó que CUIDARED-020 aún no está aplicada; las nuevas RPC no pueden responder hasta activarla. La aprobación se solicitó con el SQL preparado; no se hicieron escrituras remotas.
+- El gateway conserva nombre de RPC, estado y código de PostgREST como metadatos sanitizados de errores 503. Consola y log persistente distinguen la dependencia y las rutas estáticas de cuidados sin incluir cuerpos, tokens, identificadores en la ruta ni respuestas del proveedor.
+- Dos lecturas reales a Stripe Sandbox respondieron correctamente, incluida la consulta exacta de conciliación de los últimos treinta días. No se procesaron eventos ni se iniciaron cobros en estas comprobaciones. El fallo histórico no se reprodujo; no se asume una causa de red concreta.
+- Stripe clasifica sus errores con una lista cerrada de tipos, mantiene respuestas públicas genéricas y no conserva mensajes ni datos de pago del proveedor. La conciliación espacia fallos consecutivos hasta cinco minutos, conserva los eventos recuperables y registra la recuperación; continúa evitando solapamientos y escrituras después del apagado. Referencia de implementación: https://github.com/stripe/stripe-node#network-retries .
+- Validación final: 1.425 pruebas del backend aprobadas, 144 escenarios de navegador y 222 pruebas de componentes del frontend, además de compilación y caché PWA. La propuesta CUIDARED-020 continúa aprobando sus casos de PostgreSQL local. Activación remota pendiente de autorización.
+
+
+## 29/11/2026 — Seguimiento integral de cuidados, familiares y auditoría
+
+- CUIDARED-020 preparada en docs/propuestas/cuidared-020-seguimiento-integral.sql; aplicación remota pendiente de aprobación conforme a AGENTS.md. Alcance y estado en docs/CAMBIOS-SCHEMA-CUIDARED-020.md y contrato en docs/contratos/cuidados.md. No se restauran documentos que ya estaban eliminados ni se crea un commit.
+- Nuevo módulo src/modules/cuidados: horarios diarios/semanales/por intervalo y fin configurable, constancia individual idempotente del cuidador asignado y revisión posterior de coordinación. Completar una dosis conserva la necesidad y las demás ocurrencias; cerrar la necesidad cancela solo pendientes. No se calculan dosis ni se convierten registros clínicos históricos.
+- Evidencias privadas de necesidad, alerta y administración: JPG/PNG/WebP, 5 MB, reserva y confirmación contra Storage, enlaces temporales, alcance por cuenta/adulto y DTO cerrados. Cron amplía el horizonte de aproximadamente 30 días; sin ejecutar cuidados automáticamente.
+- El familiar autorizado registra necesidades y solicita visitas futuras a la organización; la solicitud enlaza identidad y adulto y usa el flujo de autorización/avisos existente. Las cuentas Familia conservan la exclusión de Visitas. Invitación con adultos validados antes de llamar a Auth, aceptación transaccional y reutilización de identidad registrada con roles independientes por cuenta.
+- Alertas con contexto de la necesidad y avisos para cuidadores con alcance, además de administración/coordinación. Auditoría con fecha, acción, entidad y actor, tabla/ref de registro en el frontend, sin copiar contenidos clínicos a la auditoría nueva.
+- Validación: 1.420 pruebas HTTP/servicios aprobadas; propuesta y casos funcionales pasan en PostgreSQL local embebido, incluidos horarios, idempotencia, imágenes confirmadas, avisos, roles y solicitud familiar. Se añade --solo=cuidados al validador local de PostgreSQL/psql; Cron se comprueba en Supabase después de aprobar. Verificación remota previa de solo lectura: tablas base presentes, pg_cron instalado, bucket de evidencias privado y nuevo esquema aún sin aplicar.
+
+
+## 29/11/2026 — Recuperación de pagos completados y conciliación local
+
+- La revisión de Stripe y Supabase identificó dos Checkouts de Sandbox pagados cuyo evento de confirmación no había llegado al backend. No hay un webhook registrado en ese Sandbox. La clave restringida permite leer Events y pagos; Stripe CLI requiere un permiso adicional que no se amplió.
+- `suscripciones-service.js` acepta cargos `py_` verificados además de `ch_`, tanto en pago como en reembolso. CUIDARED-019 amplía las dos restricciones y la validación de la función transaccional sin cambiar RLS, permisos ni precios. Se aplicó la versión `20261129165558` con autorización explícita. El registro detallado está en `docs/CAMBIOS-SCHEMA-SUSCRIPCIONES.md`.
+- `scripts/stripe-recuperar-evento.js` recupera una factura pagada auténtica desde Stripe, valida sin escribir por defecto y exige `--aplicar` para registrarla. Se recuperaron las dos facturas autorizadas con sus períodos originales: Fundación Hola en Operación Base hasta el 28/12/2026 y Familia Feliz en Básico Familiar hasta el 29/12/2026. Supabase confirmó acceso operativo y un único pago completado en cada cuenta. No se inició otro cobro.
+- `stripe-conciliacion-local.js`, el gateway y `server.js` incorporan un respaldo de consulta cada 30 segundos con la clave existente, habilitado expresamente solo en desarrollo. Recupera eventos omitidos, evita solapamientos, reintenta fallos y conserva la deduplicación de la BD. El apagado impide escrituras de consultas pendientes. La configuración privada local quedó habilitada; las credenciales se conservaron sin publicarlas. En producción sigue siendo necesario el webhook firmado.
+- Verificación: las 1.391 pruebas del backend pasan, incluyendo confirmación con `py_`, rechazo de prefijos desconocidos, reembolsos, paginación, reintentos, deduplicación y bloqueo fuera de desarrollo. Migración y seis suites SQL de suscripciones aprobadas en PostgreSQL desechable (PGlite). Lint, formato de los archivos modificados y revisión de diferencias correctos. Un ciclo real de lectura validó seis eventos de CuidaRed sin errores ni nuevas escrituras.
+- Se conserva el arranque habitual con `npm run dev`. Es necesario reiniciar el backend para cargar la opción local y refrescar CuidaRed para consultar el plan actualizado. Guías y contrato de suscripciones actualizados. No se modifican los contratos del frontend o del backoffice ni se hace commit o push.
+
 ## 25/11/2026 — Integración reciente y preparación del PR de visitas
 
 - Actualizada la base desde `origin/Integracion` hasta `1226675`, con suscripciones y Stripe Sandbox. Se conciliaron configuración, rutas administrativas, pruebas y selección SQL con el trabajo local de visitas, correo y soporte. Las variables privadas se conservaron sin cambios.

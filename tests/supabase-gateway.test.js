@@ -18,6 +18,22 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 describe('adaptador Supabase con contexto del usuario', () => {
+  it('identifica una RPC faltante sin registrar su respuesta privada', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(json({ code: 'PGRST202', message: 'esquema-privado-sensible' }, 404));
+    const error = await createSupabaseGateway(env, fetch)
+      .forToken('token')
+      .rpc('api_cuidados_pendientes', { p_cuenta_id: '7' })
+      .catch((e) => e);
+    expect(error).toMatchObject({
+      status: 503,
+      dependency: 'supabase.api_cuidados_pendientes',
+      upstreamStatus: 404,
+      upstreamCode: 'PGRST202',
+    });
+    expect(JSON.stringify(error)).not.toContain('esquema-privado');
+  });
   it('verifica identidad con Auth, no por decodificación local del JWT', async () => {
     const fetch = vi.fn().mockResolvedValue(json({ ...user, user_metadata: { rol: 'admin' } }));
     const identity = await createSupabaseGateway(env, fetch).authenticate('token');
