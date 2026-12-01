@@ -120,4 +120,36 @@ begin
  end loop;
 end;
 $$;
+-- Misma identidad: Cuidador en Familia, Coordinador en Organización, sin otro usuario Auth.
+do $$
+declare
+  gestor uuid:=pruebas.usuario('gestor-multicuenta@ejemplo.test','00100021001');
+  titular uuid:=pruebas.usuario('titular-multicuenta@ejemplo.test','00100021002');
+  persona uuid:=pruebas.usuario('persona-multicuenta@ejemplo.test','00100021003');
+  familia bigint:=pruebas.cuenta('familia',titular);
+  organizacion bigint:=pruebas.cuenta('organizacion',gestor);
+  original bigint; invitacion bigint; resultado jsonb; contexto_familia jsonb; contexto_org jsonb;
+begin
+  original:=pruebas.miembro(familia,persona,'cuidador');
+  perform pruebas.como(gestor);
+  resultado:=cuidared_api.api_preparar_invitacion(organizacion,'PERSONA-MULTICUENTA@EJEMPLO.TEST','00100021003','coordinador');
+  perform pruebas.afirmar((resultado->>'usuario_existe')::boolean,'el correo existente en Familia se reutiliza en Organización');
+  perform pruebas.error(format('select cuidared_api.api_preparar_invitacion(%s,%L,%L,%L)',organizacion,'persona-multicuenta@ejemplo.test','00100021999','coordinador'),'P0001','CR_IDENTIDAD_NO_COINCIDE');
+  resultado:=cuidared_api.api_agregar_miembro(organizacion,'persona-multicuenta@ejemplo.test','00100021003','coordinador');
+  invitacion:=(resultado->>'membresia_id')::bigint;
+  perform pruebas.afirmar(resultado->>'estado'='pendiente' and resultado#>>'{usuario,id}'=persona::text,'la invitación pendiente conserva la identidad existente');
+  perform pruebas.error(format('select cuidared_api.api_preparar_invitacion(%s,%L,%L,%L)',organizacion,'persona-multicuenta@ejemplo.test','00100021003','cuidador'),'P0001','CR_YA_ES_MIEMBRO');
+  perform pruebas.error(format('select cuidared_api.api_aceptar_membresia(%s)',invitacion),'P0002');
+  perform pruebas.como(persona);
+  perform cuidared_api.api_aceptar_membresia(invitacion);
+  contexto_familia:=cuidared_api.api_contexto_cuenta(familia);
+  contexto_org:=cuidared_api.api_contexto_cuenta(organizacion);
+  perform pruebas.afirmar(contexto_familia->>'tipo'='familia' and contexto_familia->>'rol'='cuidador','se conserva el rol Cuidador en Familia');
+  perform pruebas.afirmar(contexto_org->>'tipo'='organizacion' and contexto_org->>'rol'='coordinador','se aplica solo el rol Coordinador de la Organización');
+  perform pruebas.afirmar(not ((contexto_familia->'permisos') ? 'visitas:ver') and (contexto_org->'permisos') ? 'visitas:ver','Visitas depende del tipo de cuenta y no se hereda a Familia');
+  perform pruebas.afirmar(not ((contexto_org->'permisos') ? 'usuarios:gestionar'),'Coordinador de Organización no hereda la administración de miembros');
+  perform pruebas.afirmar((select count(*)=1 from auth.users where lower(email)='persona-multicuenta@ejemplo.test'),'se conserva una sola identidad Auth');
+  perform pruebas.afirmar((select estado::text='activa' from cuidared.membresia where membresia_id=original),'la membresía familiar original permanece activa');
+end $$;
+
 rollback;

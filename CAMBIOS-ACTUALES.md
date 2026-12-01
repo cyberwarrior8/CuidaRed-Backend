@@ -1,5 +1,11 @@
 # Cambios actuales
 
+## 30/11/2026 — Verificación de invitaciones con una identidad en varias cuentas
+
+- Diagnóstico remoto de solo lectura: el intento comunicado devuelve `IDENTITY_MISMATCH`; no corresponde al índice de membresía vigente. El índice limita usuario/cuenta y los perfiles revisados están activos. La validación exige el mismo correo y cédula, sin impedir pertenecer a otra cuenta.
+- Ampliada `docs/verificacion/local/pruebas-cuidados-020.sql` con el recorrido preparar/agregar/aceptar para un Cuidador de Familia invitado como Coordinador a Organización. Verifica una sola identidad Auth, membresía original conservada, permisos por cuenta, exclusión de Visitas en Familia, rechazo de cédula incorrecta/duplicado en destino y aceptación solo por el invitado.
+- La suite SQL completa de CUIDARED-020 pasó en PostgreSQL embebido PGlite. Contrato de miembros actualizado. Las pruebas utilizan una base local desechable y rollback; no se cambió el esquema ni se crearon invitaciones o sesiones en Supabase.
+
 ## 30/11/2026 — CUIDARED-020 aplicada en Supabase
 
 - Aplicada con la autorización explícita «aplica Cuidared-020» como `20261130101256_seguimiento_integral_cuidados_cuidared_020`. La migración local y la propuesta aprobada tienen el mismo SHA-256; se conserva la propuesta original.
