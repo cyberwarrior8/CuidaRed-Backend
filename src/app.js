@@ -16,6 +16,7 @@ import {
 } from './modules/access/browser-session.js';
 import { requireSession } from './modules/access/require-session.js';
 import { createAgendaRouter } from './modules/agenda/agenda-routes.js';
+import { createAsistenteRouter } from './modules/asistente/asistente-routes.js';
 import { createAlertasRouter } from './modules/alertas/alertas-routes.js';
 import { createCatalogosRouter } from './modules/catalogos/catalogos-routes.js';
 import { createCuentaRouter } from './modules/cuentas/cuenta-routes.js';
@@ -49,6 +50,7 @@ export function createApp({
   stripe = null,
   stripeSystemRpc = null,
   now = () => new Date(),
+  geminiClassifier,
 }) {
   const recordLog = createSystemLogger(adminGateway, audit);
   const deps = {
@@ -59,6 +61,7 @@ export function createApp({
     stripe,
     stripeSystemRpc,
     now,
+    geminiClassifier,
     recordLog,
     auditAccess: auditAccess(adminGateway, audit),
   };
@@ -142,6 +145,7 @@ export function createApp({
   enCuenta.use(createSeguimientoRouter(deps));
   enCuenta.use(createVisitasRouter(deps));
   enCuenta.use(createAgendaRouter(deps));
+  enCuenta.use(createAsistenteRouter(deps));
   enCuenta.use(createNecesidadesRouter(deps));
   enCuenta.use(createCuidadosRouter(deps));
   enCuenta.use(createAlertasRouter(deps));

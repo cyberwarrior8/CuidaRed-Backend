@@ -1,5 +1,19 @@
 # Cambios actuales
 
+## 03/12/2026 — Conversación operativa del asistente
+
+- Respuestas naturales a saludos, agradecimientos y continuaciones del tema permitido. Aclaración de persona dentro del diálogo, con opciones autorizadas paginadas y resolución local de nombres únicos en una lista completa; cada selección comprueba el acceso al expediente.
+- Las respuestas resaltan prioridades existentes entre las tarjetas presentadas, sin inventar urgencias ni tratamientos. Cambiar de tema mientras se espera un nombre sigue funcionando; pedir toda la cuenta descarta el adulto anterior.
+- Se preserva el modo privado acordado: Gemini solo recibe categorías constantes, nunca mensajes, nombres ni resultados de consultas. No se modifica la BD ni se añaden escrituras. Contrato y documentación de operación actualizados.
+- Verificación final: 1.473 pruebas del backend aprobadas (48 específicas del asistente), ESLint y formato de los archivos del módulo correctos. Las pruebas remotas de modelos usan solo etiquetas públicas; las pruebas de datos operativos interceptan Auth/RPC.
+
+## 02/12/2026 — Asistente operativo privado en Ayuda
+
+- Router por cuenta y sesión para sugerencias y consultas de solo lectura. Reutiliza RPC autorizadas con el JWT del usuario, comprueba permiso por tema, cuenta operativa y alcance del adulto; no crea tablas, políticas ni migraciones.
+- Gemini clasifica únicamente categorías públicas de lista cerrada. Nunca recibe la pregunta original, datos de BD, identidades, notas ni fotografías. Los chips y el respaldo local funcionan sin respuesta del proveedor. El modo privado fue confirmado expresamente por la responsable.
+- Configuración privada `ASISTENTE_ENABLED`, `GEMINI_API_KEY` y `GEMINI_MODEL`; clave comprobada con modelos y clasificación real sin información personal. Timeouts, límites por usuario/cuenta, exclusión de campos arbitrarios y auditoría sin contenido del chat. Los archivos de entorno permanecen fuera de Git.
+- Contrato, configuración, límites e imágenes excluidas del chat documentados en `docs/ASISTENTE-OPERATIVO.md`. Se preservan las eliminaciones locales de documentos históricos y las propuestas SQL ajenas.
+
 ## 30/11/2026 — Verificación de invitaciones con una identidad en varias cuentas
 
 - Diagnóstico remoto de solo lectura: el intento comunicado devuelve `IDENTITY_MISMATCH`; no corresponde al índice de membresía vigente. El índice limita usuario/cuenta y los perfiles revisados están activos. La validación exige el mismo correo y cédula, sin impedir pertenecer a otra cuenta.

@@ -14,6 +14,15 @@ const schema = z
     FRONTEND_ORIGINS: z.string().min(1),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     PWA_ORIGIN: z.url().optional(),
+    ASISTENTE_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    GEMINI_API_KEY: opcional(z.string().min(20).max(512).regex(/^\S+$/)),
+    GEMINI_MODEL: z
+      .string()
+      .regex(/^gemini-[a-zA-Z0-9.-]+$/)
+      .default('gemini-2.5-flash-lite'),
     BROWSER_SESSION_KEY: z
       .string()
       .regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/)

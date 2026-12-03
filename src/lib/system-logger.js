@@ -31,7 +31,7 @@ const routeParts = new Set(
     'agenda miembros membresias visitas seguimiento sync catalogos operaciones resumen pruebas estado usuarios ' +
     'extender-prueba cambiar-plan configuracion planes pagos metodos logos publicar restaurar logs auditoria ' +
     'recuperacion revocar suscripcion adultos envejecientes contactos necesidades alertas operacion telemetria ' +
-    'cuidados pendientes tipos-necesidad responsables ocurrencias registrar revisar adjuntos subida visitas-familiares solicitudes'
+    'cuidados pendientes tipos-necesidad responsables ocurrencias registrar revisar adjuntos subida visitas-familiares solicitudes asistente consulta'
   ).split(' '),
 );
 const safeCode = (code) =>
