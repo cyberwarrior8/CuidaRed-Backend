@@ -13,8 +13,13 @@ import { AppError } from '../../lib/errors.js';
  * El gateway administrativo nunca se usa si el paso 1 rechaza: sin cupo o sin permiso no se crea ninguna identidad.
  */
 export async function invitarMiembro({ repository, adminGateway }, cuentaId, input) {
-  const { correo, cedula, nombres, apellidos, rol } = input;
-  const usuarioExiste = await repository.prepararInvitacion(cuentaId, { correo, cedula, rol });
+  const { correo, cedula, nombres, apellidos, rol, adultos_ids } = input;
+  const usuarioExiste = await repository.prepararInvitacion(cuentaId, {
+    correo,
+    cedula,
+    rol,
+    ...(adultos_ids ? { adultos_ids } : {}),
+  });
   if (!usuarioExiste) {
     if (!adminGateway) {
       throw new AppError(
@@ -25,7 +30,12 @@ export async function invitarMiembro({ repository, adminGateway }, cuentaId, inp
     }
     await adminGateway.inviteUser({ email: correo, cedula, nombres, apellidos });
   }
-  const miembro = await repository.agregarMiembro(cuentaId, { correo, cedula, rol });
+  const miembro = await repository.agregarMiembro(cuentaId, {
+    correo,
+    cedula,
+    rol,
+    ...(adultos_ids ? { adultos_ids } : {}),
+  });
   return { miembro, usuarioExistente: usuarioExiste };
 }
 

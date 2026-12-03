@@ -1,6 +1,6 @@
 # Probar los pagos de CuidaRed con Stripe Sandbox
 
-Esta guía cubre el recorrido completo desde la publicación del precio hasta la confirmación del pago en CuidaRed. Usa un sandbox de Stripe, cuentas de prueba y un proyecto Supabase autorizado con las migraciones de la fase 8. [Estado de las migraciones](../CAMBIOS-SCHEMA-CUIDARED.md)
+Esta guía cubre el recorrido completo desde la publicación del precio hasta la confirmación del pago en CuidaRed. Usa un sandbox de Stripe, cuentas de prueba y un proyecto Supabase autorizado con las migraciones de la fase 8. [Estado de las migraciones](../CAMBIOS-SCHEMA-SUSCRIPCIONES.md)
 
 ## 1. Preparar Stripe y los usuarios de prueba
 
@@ -11,6 +11,12 @@ Esta guía cubre el recorrido completo desde la publicación del precio hasta la
 [Sandboxes de Stripe](https://docs.stripe.com/sandboxes) · [Claves de API](https://docs.stripe.com/keys) · [Acceso al Backoffice](https://github.com/selinefeliz/Cuidared-Backoffice#aprovisionar-el-acceso)
 
 ## 2. Reenviar eventos al backend local
+
+En desarrollo puedes confirmar los pagos sin un dominio ni un túnel: configura `STRIPE_LOCAL_RECONCILIATION_ENABLED=true` en el `.env` privado y reinicia el backend con `npm run dev`. Esta instalación ya tiene esa opción habilitada. Cada 30 segundos, el backend consulta los eventos auténticos de Stripe con la clave de prueba existente y ejecuta las mismas comprobaciones de factura, pago, cuenta y vigencia que el webhook. Al arrancar recupera hasta 30 días de eventos disponibles en Stripe. No activa cuentas basándose en la URL de retorno ni en datos enviados desde el navegador.
+
+La conciliación local requiere permiso de lectura de **Events** en la clave restringida y los permisos de lectura de los objetos de pago ya utilizados por la integración. Evita consultas simultáneas, reintenta fallos y deduplica los eventos y las facturas. La ventana de recuperación está acotada a 1.000 eventos por ciclo; si un sandbox supera ese volumen, revisa el diagnóstico y usa el receptor de webhooks. Se habilita expresamente y solo se ejecuta con `NODE_ENV=development`. En producción debes configurar el destino HTTPS firmado de Stripe.
+
+También puedes usar la CLI como alternativa:
 
 Instala la CLI de Stripe. Deja este proceso en una terminal separada mientras pruebas. En la primera conexión ejecuta `stripe login`. Si tienes varios perfiles, selecciona el del sandbox con `stripe switch` y comprueba el contexto antes de escuchar. [Instalar Stripe CLI](https://docs.stripe.com/stripe-cli/install)
 
@@ -34,6 +40,7 @@ SUPABASE_URL=https://PROJECT_REF.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_REEMPLAZAR
 SUPABASE_SECRET_KEY=sb_secret_REEMPLAZAR
 STRIPE_SANDBOX_ENABLED=true
+STRIPE_LOCAL_RECONCILIATION_ENABLED=true
 STRIPE_SECRET_KEY=rk_test_REEMPLAZAR
 STRIPE_WEBHOOK_SECRET=whsec_REEMPLAZAR
 STRIPE_SANDBOX_PRODUCTS_JSON={"basico_familiar":"prod_REEMPLAZAR1","cuidado_integral":"prod_REEMPLAZAR2","operacion_base":"prod_REEMPLAZAR3","gestion_comunitaria_avanzada":"prod_REEMPLAZAR4"}
@@ -72,6 +79,16 @@ El botón de compra aparece para el titular cuando el ciclo tiene una oferta dis
 
 ## Si el flujo se atasca
 
+Si Stripe ya indica que la factura está pagada y CuidaRed aún muestra el intento pendiente, no inicies otro cobro. Comprueba que el backend está encendido con la conciliación local habilitada o con el webhook funcionando. Después pulsa **Consultar estado del pago** y comprueba el historial.
+
+Para recuperar una factura concreta, un responsable del backend puede validar su evento auténtico sin escribir:
+
+```powershell
+npm run stripe:recuperar -- evt_IDENTIFICADOR
+```
+
+Después de revisar la salida y obtener la autorización de datos correspondiente, añade `--aplicar` para registrarla con las reglas existentes. La herramienta recupera el evento desde Stripe; no acepta un estado pagado inventado ni amplía la vigencia manualmente. Repetir un evento registrado conserva un único pago.
+
 | Síntoma | Qué revisar |
 | --- | --- |
 | Backoffice no habilita **Publicar** | Comprueba que Express tiene habilitado Stripe Sandbox, la clave privada de prueba y los cuatro productos de ese sandbox. |
@@ -86,3 +103,9 @@ Para un destino de eventos configurado manualmente, consulta la [lista de evento
 - En el backend, `npm test -- tests/suscripciones.test.js tests/stripe-gateway.test.js tests/backoffice.test.js` ejecuta las pruebas de API y conciliación con Stripe simulado.
 - En el backend, `npm run validar:sql -- --solo=suscripciones` usa una base PostgreSQL local desechable para verificar permisos, vigencia y cupos.
 - En el frontend, `npm run test:access -- suscripcion.spec.ts` prueba el recorrido en móvil y escritorio con servicios simulados. El Backoffice debe liberar el puerto 5174 que utiliza esa configuración de pruebas.
+
+### Diagnóstico local de conciliación (30/11/2026)
+
+Un mensaje STRIPE_RECONCILIATION_UNAVAILABLE señala un intento fallido, no confirma que un cobro esté pendiente ni que la clave sea incorrecta. El registro agrega la dependencia y una clasificación segura (conexión, autenticación, permisos, límite de peticiones o API), cuando Stripe la aporta. Los fallos consecutivos reintentan con espera de 30, 60, 120, 240 y hasta 300 segundos. La ventana de eventos no avanza tras un fallo, salvo la expiración natural del límite de retención. STRIPE_RECONCILIATION_RECOVERED indica recuperación. El webhook firmado sigue siendo el mecanismo de producción.
+
+La verificación del 30/11 consultó eventos en modo lectura con la clave existente y respondió correctamente. No se ejecutó una recuperación adicional de pagos. Una indisponibilidad histórica aislada no permite atribuir una causa exacta sin metadatos del proveedor.

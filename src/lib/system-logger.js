@@ -30,7 +30,8 @@ const routeParts = new Set(
     'api v1 admin backoffice salud marca cuentas me session activity logout login actividad salida ' +
     'agenda miembros membresias visitas seguimiento sync catalogos operaciones resumen pruebas estado usuarios ' +
     'extender-prueba cambiar-plan configuracion planes pagos metodos logos publicar restaurar logs auditoria ' +
-    'recuperacion revocar suscripcion adultos envejecientes contactos necesidades alertas operacion telemetria'
+    'recuperacion revocar suscripcion adultos envejecientes contactos necesidades alertas operacion telemetria ' +
+    'cuidados pendientes tipos-necesidad responsables ocurrencias registrar revisar adjuntos subida visitas-familiares solicitudes asistente consulta'
   ).split(' '),
 );
 const safeCode = (code) =>
@@ -113,12 +114,36 @@ export function createLoggingMiddleware(recordLog) {
           res.locals.logCuenta ??
           (isBigintId(account) ? account : undefined),
       };
+      const diagnostico = res.locals.diagnosticoDependencia ?? {};
+      const dependencia =
+        typeof diagnostico.dependencia === 'string' &&
+        /^(?:supabase\.(?:api_[a-z0-9_]+|auth\.[A-Za-z]+)|stripe(?:\.[a-z_]+)?)$/.test(
+          diagnostico.dependencia,
+        )
+          ? diagnostico.dependencia
+          : undefined;
+      const upstreamStatus =
+        Number.isInteger(diagnostico.estado) &&
+        diagnostico.estado >= 100 &&
+        diagnostico.estado <= 599
+          ? diagnostico.estado
+          : undefined;
+      const upstreamCode =
+        typeof diagnostico.codigo === 'string' && /^[a-z0-9_]{1,64}$/i.test(diagnostico.codigo)
+          ? diagnostico.codigo
+          : undefined;
       void recordLog({
         p_evento: {
           ...common,
           nivel: res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
           mensaje: code ? 'Solicitud ' + code : 'Solicitud completada',
-          detalle_sanitizado: { duracion_ms: Math.round(performance.now() - start), code },
+          detalle_sanitizado: {
+            duracion_ms: Math.round(performance.now() - start),
+            code,
+            ...(dependencia && { dependencia }),
+            ...(upstreamStatus && { upstream_status: upstreamStatus }),
+            ...(upstreamCode && { upstream_code: upstreamCode }),
+          },
           stack_sanitizado: safeFrames(res.locals.unexpectedError),
         },
       });

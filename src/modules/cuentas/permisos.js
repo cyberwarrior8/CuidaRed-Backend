@@ -136,7 +136,13 @@ export const MATRIZ = {
     'agenda:ejecutar',
   ],
   voluntario: ['adultos:ver', 'visitas:ver', 'visitas:registrar', 'sync:usar'],
-  familiar: ['adultos:ver', 'visitas:ver', 'necesidades:ver', 'indicaciones:ver'],
+  familiar: [
+    'adultos:ver',
+    'visitas:ver',
+    'necesidades:ver',
+    'necesidades:registrar',
+    'indicaciones:ver',
+  ],
 };
 
 export const AJUSTES_POR_TIPO = {

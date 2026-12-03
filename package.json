@@ -5,8 +5,10 @@
   "private": true,
   "scripts": {
     "dev": "node --watch src/server.js",
+    "stripe:recuperar": "node scripts/stripe-recuperar-evento.js",
     "start": "node src/server.js",
     "web-push:worker": "node scripts/web-push-worker.js",
+    "visitas:correo": "node scripts/verificar-correo-visitas.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
@@ -38,6 +40,7 @@
     "express": "5.3.0",
     "express-rate-limit": "8.7.1",
     "helmet": "8.3.0",
+    "nodemailer": "10.6.0",
     "saxes": "6.0.0",
     "sharp": "0.35.5",
     "stripe": "23.2.0",

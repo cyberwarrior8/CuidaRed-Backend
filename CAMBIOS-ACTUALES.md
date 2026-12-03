@@ -1,5 +1,67 @@
 # Cambios actuales
 
+## 03/12/2026 — Conversación operativa del asistente
+
+- Respuestas naturales a saludos, agradecimientos y continuaciones del tema permitido. Aclaración de persona dentro del diálogo, con opciones autorizadas paginadas y resolución local de nombres únicos en una lista completa; cada selección comprueba el acceso al expediente.
+- Las respuestas resaltan prioridades existentes entre las tarjetas presentadas, sin inventar urgencias ni tratamientos. Cambiar de tema mientras se espera un nombre sigue funcionando; pedir toda la cuenta descarta el adulto anterior.
+- Se preserva el modo privado acordado: Gemini solo recibe categorías constantes, nunca mensajes, nombres ni resultados de consultas. No se modifica la BD ni se añaden escrituras. Contrato y documentación de operación actualizados.
+- Verificación final: 1.473 pruebas del backend aprobadas (48 específicas del asistente), ESLint y formato de los archivos del módulo correctos. Las pruebas remotas de modelos usan solo etiquetas públicas; las pruebas de datos operativos interceptan Auth/RPC.
+
+## 02/12/2026 — Asistente operativo privado en Ayuda
+
+- Router por cuenta y sesión para sugerencias y consultas de solo lectura. Reutiliza RPC autorizadas con el JWT del usuario, comprueba permiso por tema, cuenta operativa y alcance del adulto; no crea tablas, políticas ni migraciones.
+- Gemini clasifica únicamente categorías públicas de lista cerrada. Nunca recibe la pregunta original, datos de BD, identidades, notas ni fotografías. Los chips y el respaldo local funcionan sin respuesta del proveedor. El modo privado fue confirmado expresamente por la responsable.
+- Configuración privada `ASISTENTE_ENABLED`, `GEMINI_API_KEY` y `GEMINI_MODEL`; clave comprobada con modelos y clasificación real sin información personal. Timeouts, límites por usuario/cuenta, exclusión de campos arbitrarios y auditoría sin contenido del chat. Los archivos de entorno permanecen fuera de Git.
+- Contrato, configuración, límites e imágenes excluidas del chat documentados en `docs/ASISTENTE-OPERATIVO.md`. Se preservan las eliminaciones locales de documentos históricos y las propuestas SQL ajenas.
+
+## 30/11/2026 — Verificación de invitaciones con una identidad en varias cuentas
+
+- Diagnóstico remoto de solo lectura: el intento comunicado devuelve `IDENTITY_MISMATCH`; no corresponde al índice de membresía vigente. El índice limita usuario/cuenta y los perfiles revisados están activos. La validación exige el mismo correo y cédula, sin impedir pertenecer a otra cuenta.
+- Ampliada `docs/verificacion/local/pruebas-cuidados-020.sql` con el recorrido preparar/agregar/aceptar para un Cuidador de Familia invitado como Coordinador a Organización. Verifica una sola identidad Auth, membresía original conservada, permisos por cuenta, exclusión de Visitas en Familia, rechazo de cédula incorrecta/duplicado en destino y aceptación solo por el invitado.
+- La suite SQL completa de CUIDARED-020 pasó en PostgreSQL embebido PGlite. Contrato de miembros actualizado. Las pruebas utilizan una base local desechable y rollback; no se cambió el esquema ni se crearon invitaciones o sesiones en Supabase.
+
+## 30/11/2026 — CUIDARED-020 aplicada en Supabase
+
+- Aplicada con la autorización explícita «aplica Cuidared-020» como `20261130101256_seguimiento_integral_cuidados_cuidared_020`. La migración local y la propuesta aprobada tienen el mismo SHA-256; se conserva la propuesta original.
+- Verificados RLS y revocación de acceso directo en las cuatro tablas privadas, permisos y `search_path` de las 13 RPC, políticas limitadas de Storage y bucket de evidencias privado. PostgREST reconoce las funciones nuevas. No aparecen nuevos avisos de seguridad de nivel WARN.
+- Trabajo de recurrencia activo cada diez minutos. Mantenimiento manual comprobado sin generar datos, al no haber planes; primera ejecución automática todavía sin registro al verificar. La migración aplicada pasó la suite SQL funcional local.
+- La sesión anterior de la cuenta que reportó errores estaba vencida. Para completar la prueba interactiva, iniciar sesión de nuevo y recargar la PWA con backend/frontend actualizados. No se crean sesiones ni pacientes de prueba en Supabase. Detalles en `docs/CAMBIOS-SCHEMA-CUIDARED-020.md`.
+
+## 30/11/2026 — Diagnóstico de dependencias y recuperación de Stripe
+
+- Los request_id reportados constan como GET 503 en los logs persistentes. La ruta anterior ocultaba los nombres de módulos y faltaba diagnóstico RPC. La inspección remota de solo lectura confirmó que CUIDARED-020 aún no está aplicada; las nuevas RPC no pueden responder hasta activarla. La aprobación se solicitó con el SQL preparado; no se hicieron escrituras remotas.
+- El gateway conserva nombre de RPC, estado y código de PostgREST como metadatos sanitizados de errores 503. Consola y log persistente distinguen la dependencia y las rutas estáticas de cuidados sin incluir cuerpos, tokens, identificadores en la ruta ni respuestas del proveedor.
+- Dos lecturas reales a Stripe Sandbox respondieron correctamente, incluida la consulta exacta de conciliación de los últimos treinta días. No se procesaron eventos ni se iniciaron cobros en estas comprobaciones. El fallo histórico no se reprodujo; no se asume una causa de red concreta.
+- Stripe clasifica sus errores con una lista cerrada de tipos, mantiene respuestas públicas genéricas y no conserva mensajes ni datos de pago del proveedor. La conciliación espacia fallos consecutivos hasta cinco minutos, conserva los eventos recuperables y registra la recuperación; continúa evitando solapamientos y escrituras después del apagado. Referencia de implementación: https://github.com/stripe/stripe-node#network-retries .
+- Validación final: 1.425 pruebas del backend aprobadas, 144 escenarios de navegador y 222 pruebas de componentes del frontend, además de compilación y caché PWA. La propuesta CUIDARED-020 continúa aprobando sus casos de PostgreSQL local. Activación remota pendiente de autorización.
+
+
+## 29/11/2026 — Seguimiento integral de cuidados, familiares y auditoría
+
+- CUIDARED-020 preparada en docs/propuestas/cuidared-020-seguimiento-integral.sql; aplicación remota pendiente de aprobación conforme a AGENTS.md. Alcance y estado en docs/CAMBIOS-SCHEMA-CUIDARED-020.md y contrato en docs/contratos/cuidados.md. No se restauran documentos que ya estaban eliminados ni se crea un commit.
+- Nuevo módulo src/modules/cuidados: horarios diarios/semanales/por intervalo y fin configurable, constancia individual idempotente del cuidador asignado y revisión posterior de coordinación. Completar una dosis conserva la necesidad y las demás ocurrencias; cerrar la necesidad cancela solo pendientes. No se calculan dosis ni se convierten registros clínicos históricos.
+- Evidencias privadas de necesidad, alerta y administración: JPG/PNG/WebP, 5 MB, reserva y confirmación contra Storage, enlaces temporales, alcance por cuenta/adulto y DTO cerrados. Cron amplía el horizonte de aproximadamente 30 días; sin ejecutar cuidados automáticamente.
+- El familiar autorizado registra necesidades y solicita visitas futuras a la organización; la solicitud enlaza identidad y adulto y usa el flujo de autorización/avisos existente. Las cuentas Familia conservan la exclusión de Visitas. Invitación con adultos validados antes de llamar a Auth, aceptación transaccional y reutilización de identidad registrada con roles independientes por cuenta.
+- Alertas con contexto de la necesidad y avisos para cuidadores con alcance, además de administración/coordinación. Auditoría con fecha, acción, entidad y actor, tabla/ref de registro en el frontend, sin copiar contenidos clínicos a la auditoría nueva.
+- Validación: 1.420 pruebas HTTP/servicios aprobadas; propuesta y casos funcionales pasan en PostgreSQL local embebido, incluidos horarios, idempotencia, imágenes confirmadas, avisos, roles y solicitud familiar. Se añade --solo=cuidados al validador local de PostgreSQL/psql; Cron se comprueba en Supabase después de aprobar. Verificación remota previa de solo lectura: tablas base presentes, pg_cron instalado, bucket de evidencias privado y nuevo esquema aún sin aplicar.
+
+
+## 29/11/2026 — Recuperación de pagos completados y conciliación local
+
+- La revisión de Stripe y Supabase identificó dos Checkouts de Sandbox pagados cuyo evento de confirmación no había llegado al backend. No hay un webhook registrado en ese Sandbox. La clave restringida permite leer Events y pagos; Stripe CLI requiere un permiso adicional que no se amplió.
+- `suscripciones-service.js` acepta cargos `py_` verificados además de `ch_`, tanto en pago como en reembolso. CUIDARED-019 amplía las dos restricciones y la validación de la función transaccional sin cambiar RLS, permisos ni precios. Se aplicó la versión `20261129165558` con autorización explícita. El registro detallado está en `docs/CAMBIOS-SCHEMA-SUSCRIPCIONES.md`.
+- `scripts/stripe-recuperar-evento.js` recupera una factura pagada auténtica desde Stripe, valida sin escribir por defecto y exige `--aplicar` para registrarla. Se recuperaron las dos facturas autorizadas con sus períodos originales: Fundación Hola en Operación Base hasta el 28/12/2026 y Familia Feliz en Básico Familiar hasta el 29/12/2026. Supabase confirmó acceso operativo y un único pago completado en cada cuenta. No se inició otro cobro.
+- `stripe-conciliacion-local.js`, el gateway y `server.js` incorporan un respaldo de consulta cada 30 segundos con la clave existente, habilitado expresamente solo en desarrollo. Recupera eventos omitidos, evita solapamientos, reintenta fallos y conserva la deduplicación de la BD. El apagado impide escrituras de consultas pendientes. La configuración privada local quedó habilitada; las credenciales se conservaron sin publicarlas. En producción sigue siendo necesario el webhook firmado.
+- Verificación: las 1.391 pruebas del backend pasan, incluyendo confirmación con `py_`, rechazo de prefijos desconocidos, reembolsos, paginación, reintentos, deduplicación y bloqueo fuera de desarrollo. Migración y seis suites SQL de suscripciones aprobadas en PostgreSQL desechable (PGlite). Lint, formato de los archivos modificados y revisión de diferencias correctos. Un ciclo real de lectura validó seis eventos de CuidaRed sin errores ni nuevas escrituras.
+- Se conserva el arranque habitual con `npm run dev`. Es necesario reiniciar el backend para cargar la opción local y refrescar CuidaRed para consultar el plan actualizado. Guías y contrato de suscripciones actualizados. No se modifican los contratos del frontend o del backoffice ni se hace commit o push.
+
+## 25/11/2026 — Integración reciente y preparación del PR de visitas
+
+- Actualizada la base desde `origin/Integracion` hasta `1226675`, con suscripciones y Stripe Sandbox. Se conciliaron configuración, rutas administrativas, pruebas y selección SQL con el trabajo local de visitas, correo y soporte. Las variables privadas se conservaron sin cambios.
+- Los respaldos completos permanecen en Git stash. Se mantiene la eliminación local del documento histórico de esquema; las entradas nuevas CUIDARED-013 a CUIDARED-018 se conservan aparte en `docs/CAMBIOS-SCHEMA-SUSCRIPCIONES.md`. Este pull no aplica migraciones ni modifica Supabase.
+- El PR selecciona únicamente visitas y sus dependencias de correo: SMTP con Nodemailer, diagnóstico, migraciones de recepción/buzón y confirmación/aportes. Los cambios locales de soporte y supervisión permanecen fuera del PR. No se incluyen archivos de entorno, credenciales, fotografías ni artefactos de pruebas.
+- Verificación tras la combinación: ESLint y 1.375 pruebas aprobadas. La copia exacta del PR pasó 1.349 pruebas en 29 archivos. La entrega real de correos sigue pendiente de la contraseña de aplicación del dueño del Gmail.
+
 ## 25/11/2026 — Revisión de la compra y pruebas de Stripe
 
 - `src/modules/suscripciones/` conserva el indicador de plan cotizable en el catálogo y devuelve mensajes específicos si vence Checkout o si un intento incierto sigue reservado. Se mantiene la clave de idempotencia del mismo intento al reintentar con Stripe.
@@ -29,13 +91,13 @@
 
 - `src/modules/suscripciones/` consulta el catálogo desde el servidor, separado de las ofertas publicadas en Stripe Sandbox.
 - Backoffice guarda y audita el cupo de Básico Familiar. Cinco cuidadores activos es el valor inicial, también para la prueba de Familia. El servidor limita altas y cambios de rol al sumar una plaza.
-- El cambio de base se registra en [CUIDARED-015](docs/CAMBIOS-SCHEMA-CUIDARED.md#cuidared-015--catálogo-dinámico-y-cupo-de-cuidadores).
+- El cambio de base se registra en [CUIDARED-015](docs/CAMBIOS-SCHEMA-SUSCRIPCIONES.md#cuidared-015--catálogo-dinámico-y-cupo-de-cuidadores).
 - Se aplicó en Supabase como `20261123031023`. La verificación incluyó 29 pruebas HTTP de Suscripción y Backoffice, pruebas SQL aisladas y la comprobación de valores y permisos en Supabase.
 
 ## 22/11/2026 — Retiro del plan gratuito
 
 - Se retiró el endpoint administrativo de asignación de plan gratuito de `src/modules/suscripciones/`. Las pruebas vencidas quedan fuera de los módulos operativos salvo una vigencia pagada confirmada.
-- Supabase aplicó y verificó CUIDARED-014 como `20261123024158`. Se archivaron los planes gratuitos y las dos familias afectadas quedaron sin plan y con suscripción vencida. Sus fechas de prueba se conservaron y los ajustes quedaron auditados. [Cambios de esquema](docs/CAMBIOS-SCHEMA-CUIDARED.md#cuidared-014--retiro-del-plan-gratuito-de-backoffice)
+- Supabase aplicó y verificó CUIDARED-014 como `20261123024158`. Se archivaron los planes gratuitos y las dos familias afectadas quedaron sin plan y con suscripción vencida. Sus fechas de prueba se conservaron y los ajustes quedaron auditados. [Cambios de esquema](docs/CAMBIOS-SCHEMA-SUSCRIPCIONES.md#cuidared-014--retiro-del-plan-gratuito-de-backoffice)
 - Validación completada con 28 pruebas HTTP de suscripción y Backoffice, pruebas de PostgreSQL aislado y compilación de Backoffice.
 
 ## 22/11/2026 — Fase 8, suscripciones y pagos de prueba
@@ -44,8 +106,39 @@
 - El webhook conserva los bytes firmados, valida el modo Sandbox y la relación entre cuenta y objetos del proveedor. La base registra un solo pago por factura y aplica la vigencia tras conciliación.
 - El flujo de titularidad programa primero el fin de la renovación asociada a la persona saliente. Las facturas históricas mantienen al pagador original.
 - Se incorporaron tarifas en USD y cotizaciones por cuenta desde Backoffice. El primer despliegue desactivó la asignación automática del plan gratuito. El retiro posterior se registra en CUIDARED-014.
-- Se prepararon el importador de los cuatro Price familiares, las pruebas HTTP y SQL y la documentación de operación. Supabase registró las migraciones `20261123013059` y `20261123013142` tras la aprobación del usuario. [Registro de esquema](docs/CAMBIOS-SCHEMA-CUIDARED.md#cuidared-013--suscripciones-y-pagos-de-prueba-fase-8) · [Contrato de suscripciones](docs/contratos/suscripciones.md) · [Guía Sandbox](docs/FASE-8-SANDBOX.md)
+- Se prepararon el importador de los cuatro Price familiares, las pruebas HTTP y SQL y la documentación de operación. Supabase registró las migraciones `20261123013059` y `20261123013142` tras la aprobación del usuario. [Registro de esquema](docs/CAMBIOS-SCHEMA-SUSCRIPCIONES.md#cuidared-013--suscripciones-y-pagos-de-prueba-fase-8) · [Contrato de suscripciones](docs/contratos/suscripciones.md) · [Guía Sandbox](docs/FASE-8-SANDBOX.md)
 - Validación local del backend: ESLint, 1.300 pruebas Vitest/Supertest y los dos bloques SQL en PostgreSQL aislado. La prueba de pago conectada queda pendiente de configurar el sandbox y publicar el catálogo.
+
+## 23/11/2026 — Contacto externo, aportes y confirmación de visitas
+
+- `src/modules/visitas/` incorpora contacto personal/institucional en programación, referencia de seguimiento generada en el servidor y confirmación positiva/negativa por Administrador o Coordinador después del fin. Registrar en campo conserva el informe pendiente; solo confirmar una realización modifica la última visita efectiva. La cuenta Familia permanece excluida.
+- `src/modules/publico/` exige correo y fin de horario y permite observaciones desde el inicio de la visita. Las fotografías se validan, normalizan y guardan en un bucket privado, con cuotas e idempotencia. `src/app.js` amplía el límite JSON únicamente para esta carga; `src/lib/supabase-admin.js` limita las operaciones de Storage y RPC al alcance previsto.
+- `avisos-visita.js` añade aviso al inicio con enlace a aportes, código reconstruido por HMAC y confirmación de realización. Los rechazos conservan el motivo. No se cambia el remitente ni se activa una cola sin credenciales.
+- Aplicada en Supabase la migración `20261124032710_visitas_confirmacion_observaciones_evidencias` bajo la autorización previa del usuario. [Registro de esquema, permisos, alcance y comprobaciones](docs/CAMBIOS-SCHEMA-VISITAS.md).
+- Validación: 1.341 pruebas en 28 archivos, ESLint global y Prettier de los archivos de esta entrega correctos. La prueba HTTP verifica la carga de fotografía mayor de 16 KB manteniendo el límite general para consultas y descargas. La prueba SQL alojada con datos sintéticos y ROLLBACK pasó programación, rechazo, avisos, aportes, aislamiento, confirmación positiva/negativa, fechas efectivas y exclusión de Familia/Cuidador. Se actualizan las pruebas SQL locales al nuevo contrato y su selector de migraciones; no se ejecutó esa batería local porque falta PostgreSQL/psql.
+- Pendiente externo: `npm run visitas:correo` detecta que falta la contraseña de aplicación del Gmail y la cola está pausada. [Pasos exclusivos del propietario](docs/ACTIVAR-CORREO-PROYECTO.md). No se enviaron correos ni se cargaron fotografías reales. Sin commits ni push en esta entrega.
+
+## 23/11/2026 — Actualización local desde Integracion
+
+- Pull por avance directo hasta `b7e89a2`, con la fase 7 de reportes y sus correcciones. Se conserva el trabajo local de correo, soporte y backoffice, incluidas las eliminaciones documentales que ya estaban pendientes.
+- `scripts/validar-propuestas-local.js` combina la selección nueva de reportes con las migraciones locales del backoffice y las pruebas de avisos de visitas. `src/app.js` conserva los routers de Reportes y Soporte.
+- Se conciliaron ambos historiales sin descartar entradas. El respaldo previo permanece en el stash local `respaldo-local-antes-pull-integracion-2026-11-23`; los archivos `.env` no cambiaron. No se crearon commits de desarrollo, no se hizo push ni se aplicaron migraciones.
+- Verificación: 1.322 pruebas en 27 archivos aprobadas, ESLint global correcto y comprobación de sintaxis del validador correcta. La primera ejecución restringida no pudo conectar a localhost (EACCES); la repetición con acceso a los servidores locales de prueba pasó.
+
+## 22/11/2026 — Solicitudes de soporte y eliminación de usuarios
+
+- `src/modules/soporte/` incorpora solicitudes por cuenta, respuestas, seguimiento y eliminación privilegiada. Las rutas de la organización comprueban su Administrador; las administrativas preservan roles dedicados y MFA. `src/lib/event-stream.js` comparte las señales SSE sin datos de negocio con el backoffice.
+- `src/lib/supabase-admin.js` expone la eliminación definitiva oficial de Auth. Se ejecuta después de una preparación validada en la base y se confirma el resultado; los reintentos no duplican una eliminación completada. Los fallos del proveedor no se presentan como éxito.
+- La migración `20261122192350` crea la bandeja, sus RPC privadas, una guarda de eliminación atómica y el listado de miembros inactivos. [Registro de esquema, autorización y alcance](docs/CAMBIOS-SCHEMA-BACKOFFICE.md).
+- Verificación: 1.193 pruebas del backend aprobadas. La prueba SQL alojada con datos sintéticos y ROLLBACK pasó aislamiento, MFA, eliminación, limpieza de sesiones y notificaciones personales, concurrencia de membresía y reutilización del correo. No se eliminaron usuarios reales ni se enviaron correos.
+
+## 21/11/2026 — Supervisión del backoffice y validación de identidad visual
+
+- `src/modules/backoffice/backoffice-routes.js` y `backoffice-repository.js` incorporan la consulta agregada de seguimiento con roles dedicados, periodos validados y estado de servicios sin secretos. `src/lib/supabase-admin.js` permite reintentar esta lectura segura ante fallos transitorios.
+- La previa de logo reutiliza el validador de publicación, devuelve un PNG seguro y no escribe en Storage ni cambia el logo vigente. Solo puede usarla Superadministrador con su sesión verificada.
+- `supabase/migrations/20261121172722_backoffice_supervision_plataforma.sql` quedó aplicada: consulta con acceso exclusivo del servidor e invalidaciones SSE para los módulos operativos. [Registro de esquema, autorización y comprobaciones](docs/CAMBIOS-SCHEMA-BACKOFFICE.md). Se conserva el estado anterior de los avisos de seguridad del proyecto.
+- `scripts/validar-propuestas-local.js` clasifica la nueva migración después de sus dependencias. `tests/backoffice.test.js` cubre permisos, entrada estricta, previa sin publicación y ausencia de secretos.
+- Verificación: 1.174 pruebas aprobadas en 25 archivos; ESLint global correcto y Prettier correcto en los archivos modificados para esta entrega. `format:check` global conserva diferencias en 127 archivos ajenos a esta entrega, que no se reformatean. La integración visual pasó 16 pruebas del backoffice y 69 del frontend, con servicios simulados. No se enviaron correos reales ni se cambiaron credenciales.
 
 ## 21/11/2026 — Correcciones de Reportes y seguimiento por visitas
 
@@ -72,6 +165,29 @@
 - **Por confirmar:** la evaluación de ausencia de visitas (RF-05) no distingue el tipo de cuenta. Como Familia ya no tiene Visitas, sus adultos tendrían una alerta de seguimiento a los 16 días que solo se cierra a mano.
 - **Revisión independiente:** las tendencias se recortan al periodo pedido. Los filtros con valor nulo se aceptan igual en Express y en SQL. Las métricas de visitas del análisis avanzado salen nulas sin `visitas:ver`. Los códigos de catálogo antiguos del informe pueden ser nulos. El CSV neutraliza fórmulas después de espacios y con signos de ancho completo. Las consultas se reescribieron por cuenta en lugar de por adulto.
 - **Validación:** `npm run lint` sin errores, 25 archivos y 1277 pruebas aprobadas, y Prettier en los archivos tocados. `validar:sql` pasó con `--solo=reportes`, `fases-5-6`, `visitas`, `web-push`, `cierre` e `integracion`. Con 2.000 adultos y 6.000 visitas, la consulta más lenta tardó 147 ms; la prueba de carga falla si alguna llega a 1,5 s.
+
+## 19/11/2026 — Buzón administrativo del proyecto y activación por su propietario
+
+- La organización recibe las solicitudes nuevas en su correo de contacto configurado. Si no hay uno, conserva la notificación a gestores activos con correo confirmado. El visitante usa el correo del formulario. La migración `20261120031507_visitas_correo_organizacion.sql` quedó aplicada y verificada localmente y con una transacción alojada revertida.
+- Se configuró el buzón elegido por el usuario como remitente local de Gmail y como contacto de la única Organización de prueba existente. No se crearon usuarios ni se concedieron roles al buzón. La contraseña de aplicación queda pendiente del dueño; el emisor continúa pausado.
+- El dueño solo debe generar una contraseña de aplicación y guardarla en una variable del `.env`. Pasos mínimos en [Activar correo del proyecto](docs/ACTIVAR-CORREO-PROYECTO.md).
+- La configuración del backend es válida y sus dependencias se importan correctamente. Se comprobó una única instancia en el puerto 3000 y respuesta del catálogo público de organizaciones. No se reprodujo el fallo de arranque con la configuración actual.
+
+## 19/11/2026 — Correo de visitas sin dominio propio
+
+- El emisor admite SMTP desde un buzón existente, además de Resend. El proyecto puede probarse con Gmail y una contraseña de aplicación, sin dominio ni registros DNS. El proveedor, remitente y credenciales se configuran solo en el backend.
+- Nodemailer queda fijado en `10.6.0`, con TLS obligatorio, validación de certificados, tiempos de espera, cierre de conexiones y errores sin datos privados. El remitente coincide con la cuenta autenticada. Se documenta la limitación de deduplicación de SMTP ante un corte posterior a la aceptación.
+- El diagnóstico y la prueba manual seleccionan el proveedor configurado. En pausa, el backend puede iniciarse mientras el propietario completa las credenciales. La cola y los avisos para ambas partes se conservan; no se modifica Supabase.
+- La [guía sin dominio](docs/CORREO-VISITAS-SIN-DOMINIO.md) sustituye la preparación de DNS para este entorno de pruebas. La entrega real depende de que el propietario guarde su contraseña de aplicación en el `.env` local.
+- Verificación: 1,167 pruebas aprobadas, análisis estático de los archivos modificados y diagnóstico local correcto en pausa. SMTP se verificó con un transporte simulado; falta la credencial del propietario para probar la entrega real.
+- Tras elegir un remitente institucional se comprobó su proveedor mediante DNS público. La configuración local utiliza Microsoft 365 en el puerto 587 con STARTTLS, pendiente de autenticación autorizada por la institución. La guía distingue esta opción de Gmail; no se ha probado una credencial ni se han enviado mensajes desde esa cuenta.
+
+## 19/11/2026 — Preparación y diagnóstico del correo de visitas
+
+- `VISITAS_CORREO_HABILITADO=0` pausa el procesamiento sin reclamar avisos de Supabase mientras se verifica el dominio en Resend. El valor predeterminado conserva la activación anterior cuando hay credenciales configuradas.
+- `npm run visitas:correo` muestra únicamente el estado de configuración. Con `--enviar-a` envía una prueba explícita, independiente de la cola y sin modificar visitas. Conserva el identificador de Resend para consultar su detalle y diferencia aceptación de entrega.
+- La migración `20261120024229_visitas_avisos_recepcion.sql` añade el acuse al visitante y el aviso a administradores/coordinadores activos de la cuenta con correo confirmado. Conserva idempotencia, privacidad y revalidación de membresías, sin avisos retroactivos. Quedó aplicada y verificada en Supabase con una transacción revertida, sin enviar correos.
+- Se sincronizaron las dependencias con el archivo de bloqueo del último pull. Verificación: 1,157 pruebas del backend, análisis estático y las pruebas SQL locales de visitas. Resend rechazó la prueba real con HTTP 403 mientras el dominio está sin verificar; los envíos automáticos permanecen pausados.
 
 ## 19/11/2026 — Integración de visitas y Backoffice
 

@@ -26,6 +26,16 @@ export const alertaDto = z.object({
   tipo: z.object({ codigo, nombre: z.string() }),
   prioridad: z.object({ nombre: z.string(), orden: z.int() }),
   descripcion: z.string(),
+  contexto_necesidad: z
+    .object({
+      necesidad_id: z.uuid(),
+      nombre: z.string(),
+      descripcion: z.string().nullable(),
+      cantidad: z.number().nullable(),
+      unidad_medida: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
   origen: z.enum(['sistema', 'manual']),
   estado: estadosAlerta,
   fecha_alerta: instante,

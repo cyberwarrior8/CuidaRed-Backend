@@ -10,8 +10,8 @@
  *   5. docs/propuestas/fase-2a-* a fase-4d-*      (bloques de esquema, sin la carga territorial), en orden
  *   6. docs/verificacion/local/pruebas-*.sql      (cada una dentro de una transacción con ROLLBACK)
  * y borra la base al final (salvo --conservar). NUNCA apunta al proyecto Supabase: se niega si PGHOST no es local.
- * --solo=reportes y --solo=suscripciones cargan las migraciones aplicadas disponibles, salvo las de Cron,
- * con los metadatos simulados que necesitan; luego, la propuesta y las pruebas de la fase correspondiente.
+ * --solo=reportes, --solo=visitas y --solo=suscripciones cargan sus migraciones y dependencias, salvo Cron,
+ * con metadatos simulados; después ejecutan las pruebas del módulo seleccionado.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -36,7 +36,8 @@ const webPush = soloArg === '--solo=web-push';
 const soloVisitas = soloArg === '--solo=visitas';
 const soloReportes = soloArg === '--solo=reportes';
 const soloSuscripciones = soloArg === '--solo=suscripciones';
-const baseActual = soloReportes || soloSuscripciones;
+const soloCuidados = soloArg === '--solo=cuidados';
+const baseActual = soloReportes || soloSuscripciones || soloCuidados;
 const baseDeAlertas = fasesCincoSeis || webPush || soloVisitas || baseActual;
 const soloIntegracion = !soloArg || soloArg === '--solo=integracion';
 const solo =
@@ -45,19 +46,22 @@ const solo =
     : null;
 const incluido = (codigo) => !solo || solo.some((p) => codigo.startsWith(p));
 const migracionVisitas = (nombre) =>
-  /^\d{14}_(?:visitas_(?:seguimiento_organizacional|institucionales)|solicitudes_visita_reintentos)\.sql$/.test(
+  /^\d{14}_(?:visitas_(?:seguimiento_organizacional|institucionales|avisos_recepcion|correo_organizacion|confirmacion_observaciones_evidencias)|solicitudes_visita_reintentos)\.sql$/.test(
     nombre,
   );
 const migracionReportes = (nombre) => /^\d{14}_fase_7_reportes_cuidared_012\.sql$/.test(nombre);
+const migracionCuidados = (nombre) =>
+  /^\d{14}_seguimiento_integral_cuidados_cuidared_020\.sql$/.test(nombre);
 const migracionSuscripciones = (nombre) =>
-  /^\d{14}_fase_8(?:(?:_suscripciones|b_backoffice)_cuidared_013|c_retirar_plan_gratuito_cuidared_014|d_catalogo_cupos_cuidared_015|e_reportes_integral_cuidared_016|f_planes_organizacion_cuidared_017|g_version_tarifas_stripe_cuidared_018)\.sql$/.test(
+  /^\d{14}_fase_8(?:(?:_suscripciones|b_backoffice)_cuidared_013|c_retirar_plan_gratuito_cuidared_014|d_catalogo_cupos_cuidared_015|e_reportes_integral_cuidared_016|f_planes_organizacion_cuidared_017|g_version_tarifas_stripe_cuidared_018|h_cargos_stripe_py_cuidared_019)\.sql$/.test(
     nombre,
   );
 const esMigracionPosterior = (nombre) =>
   migracionVisitas(nombre) ||
   migracionReportes(nombre) ||
   migracionSuscripciones(nombre) ||
-  /^\d{14}_(?:backoffice(?:_tareas|_alertas_compatibilidad|_prueba_siete_dias)?|(?:fases_5_y_6|cron_alertas)_cuidared_009|web_push_cuidared_010|alertas_necesidades_prioritarias_cuidared_011)\.sql$/.test(
+  migracionCuidados(nombre) ||
+  /^\d{14}_(?:backoffice(?:_tareas|_alertas_compatibilidad|_prueba_siete_dias|_supervision_plataforma|_soporte_eliminacion_usuarios)?|(?:fases_5_y_6|cron_alertas)_cuidared_009|web_push_cuidared_010|alertas_necesidades_prioritarias_cuidared_011)\.sql$/.test(
     nombre,
   );
 // Solo programan trabajos de Supabase Cron (pg_cron no existe en el PostgreSQL local).
@@ -70,19 +74,23 @@ const esMigracionBase = (nombre) =>
 const esPruebaSeleccionada = (n) =>
   /^pruebas-.*\.sql$/.test(n) &&
   (n === 'pruebas-00-ayudas.sql' ||
-    (baseActual
-      ? (soloReportes ? /^pruebas-7-.*\.sql$/ : /^pruebas-8[a-z]?-.*\.sql$/).test(n)
-      : soloVisitas
-        ? /^pruebas-visitas-(?:publicas|seguimiento|institucionales)\.sql$/.test(n)
-        : webPush
-          ? ['pruebas-web-push.sql', 'pruebas-web-push-entregas.sql'].includes(n)
-          : fasesCincoSeis
-            ? /^(?:pruebas-fase-5|pruebas-[56][a-z]?-.*)\.sql$/.test(n)
-            : soloCierre
-              ? n === 'pruebas-cierre-2-4.sql'
-              : soloIntegracion
-                ? n === 'pruebas-integracion-2-4.sql'
-                : incluido(n.slice(8))));
+    (soloCuidados
+      ? n === 'pruebas-cuidados-020.sql'
+      : baseActual
+        ? (soloReportes ? /^pruebas-7-.*\.sql$/ : /^pruebas-8[a-z]?-.*\.sql$/).test(n)
+        : soloVisitas
+          ? /^pruebas-visitas-(?:publicas|seguimiento|institucionales|avisos|confirmacion-aportes)\.sql$/.test(
+              n,
+            )
+          : webPush
+            ? ['pruebas-web-push.sql', 'pruebas-web-push-entregas.sql'].includes(n)
+            : fasesCincoSeis
+              ? /^(?:pruebas-fase-5|pruebas-[56][a-z]?-.*)\.sql$/.test(n)
+              : soloCierre
+                ? n === 'pruebas-cierre-2-4.sql'
+                : soloIntegracion
+                  ? n === 'pruebas-integracion-2-4.sql'
+                  : incluido(n.slice(8))));
 const env = { ...process.env, PGHOST: host, PGUSER: process.env.PGUSER ?? 'postgres' };
 // Evita que libpq priorice una dirección o un servicio remoto sobre PGHOST.
 delete env.PGHOSTADDR;
@@ -155,7 +163,7 @@ try {
       'metadatos previos de Supabase para las fases 5 y 6',
     );
   }
-  if (baseActual) {
+  if (baseActual || soloVisitas) {
     ejecutarArchivo(
       join(raiz, 'docs/verificacion/local/datos-previos-reportes.sql'),
       'metadatos previos de Supabase Auth para el backoffice',
@@ -165,34 +173,43 @@ try {
       (nombre) =>
         esMigracionPosterior(nombre) &&
         !soloProgramaCron(nombre) &&
-        (soloSuscripciones || !migracionSuscripciones(nombre)),
+        !migracionCuidados(nombre) &&
+        (soloCuidados || soloSuscripciones || !migracionSuscripciones(nombre)),
     ))
       ejecutarArchivo(f, f.slice(raiz.length));
   }
+  if (soloCuidados) {
+    const aplicada = ordenados(join(raiz, 'supabase/migrations'), migracionCuidados).at(-1);
+    const fuente = aplicada ?? join(raiz, 'docs/propuestas/cuidared-020-seguimiento-integral.sql');
+    const temporal = join(tmp, 'cuidados-020.sql');
+    // PostgreSQL local no incluye Supabase Cron: las reglas y RPC se prueban sin programar trabajos remotos.
+    writeFileSync(
+      temporal,
+      readFileSync(fuente, 'utf8').replace(/^create extension if not exists pg_cron;$/gm, ''),
+    );
+    ejecutarArchivo(temporal, 'CUIDARED-020 (sin pg_cron local)');
+  }
   for (const f of ordenados(join(raiz, 'docs/propuestas'), (n) =>
-    baseActual
-      ? soloReportes
-        ? /^fase-7[a-z]?-.*\.sql$/.test(n) && n !== 'fase-7-reportes.sql'
-        : /^fase-8[a-z]?-.*\.sql$/.test(n) &&
-          ![
-            'fase-8-suscripciones.sql',
-            'fase-8b-backoffice.sql',
-            'fase-8c-retirar-plan-gratuito.sql',
-            'fase-8d-catalogo-cupos.sql',
-            'fase-8e-reportes-integral.sql',
-            'fase-8f-planes-organizacion.sql',
-            'fase-8g-version-tarifas-stripe.sql',
-          ].includes(n)
-      : baseDeAlertas
-        ? /^fase-[56][a-z]?-.*\.sql$/.test(n)
-        : /^fase-(2[abc]|3[ab]|4[abcd])-.*\.sql$/.test(n) && incluido(n.slice(5)),
+    soloVisitas
+      ? false
+      : baseActual
+        ? soloReportes
+          ? /^fase-7[a-z]?-.*\.sql$/.test(n) && n !== 'fase-7-reportes.sql'
+          : /^fase-8[a-z]?-.*\.sql$/.test(n) &&
+            ![
+              'fase-8-suscripciones.sql',
+              'fase-8b-backoffice.sql',
+              'fase-8c-retirar-plan-gratuito.sql',
+              'fase-8d-catalogo-cupos.sql',
+              'fase-8e-reportes-integral.sql',
+              'fase-8f-planes-organizacion.sql',
+              'fase-8g-version-tarifas-stripe.sql',
+            ].includes(n)
+        : baseDeAlertas
+          ? /^fase-[56][a-z]?-.*\.sql$/.test(n)
+          : /^fase-(2[abc]|3[ab]|4[abcd])-.*\.sql$/.test(n) && incluido(n.slice(5)),
   )) {
     ejecutarArchivo(f, f.slice(raiz.length));
-  }
-  if (soloVisitas) {
-    for (const f of ordenados(join(raiz, 'supabase/migrations'), migracionVisitas)) {
-      ejecutarArchivo(f, f.slice(raiz.length));
-    }
   }
   if (webPush) {
     ejecutarArchivo(

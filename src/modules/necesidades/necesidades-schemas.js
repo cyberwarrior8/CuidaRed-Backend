@@ -2,6 +2,11 @@
 import { z } from 'zod';
 import { createCollectionQuery } from '../../lib/collection-query.js';
 import { ESTADOS as estadosEnvejeciente } from '../envejecientes/envejecientes-schema.js';
+import {
+  medicamentoSchema,
+  planCuidadoDto,
+  programacionCuidadoSchema,
+} from '../cuidados/cuidados-schemas.js';
 
 export const estadoNecesidad = z.enum(['pendiente', 'en_proceso', 'resuelta', 'cancelada']);
 export const idCatalogo = z.int().min(1).max(32767);
@@ -18,6 +23,7 @@ const responsableId = z.guid().nullable().optional();
 export const crearNecesidadSchema = z
   .strictObject({
     necesidad_id: idCatalogo,
+    idempotencia: z.uuid().optional(),
     prioridad_id: idCatalogo,
     descripcion: texto(5, 500),
     cantidad: z.number().positive().max(10000).nullish(),
@@ -25,8 +31,18 @@ export const crearNecesidadSchema = z
     usuario_responsable_id: responsableId,
     indicacion_medica_id: z.guid().nullish(),
     es_recurrente: z.boolean().optional(),
+    medicamento: medicamentoSchema.optional(),
+    programacion: programacionCuidadoSchema.optional(),
   })
-  .refine((datos) => (datos.cantidad != null) === (datos.unidad_medida != null));
+  .refine((datos) => (datos.cantidad != null) === (datos.unidad_medida != null))
+  .refine(
+    (datos) =>
+      !datos.medicamento ||
+      (datos.cantidad != null &&
+        datos.unidad_medida &&
+        datos.usuario_responsable_id &&
+        datos.programacion),
+  );
 
 export const actualizarNecesidadSchema = z
   .strictObject({ prioridad_id: idCatalogo.optional(), usuario_responsable_id: responsableId })
@@ -89,6 +105,7 @@ export const necesidadDto = z.object({
   registrado_por: z.guid().nullable(),
   resuelto_por: z.guid().nullable(),
   es_recurrente: z.boolean(),
+  plan_cuidado: planCuidadoDto.nullable().optional(),
 });
 
 export const necesidadEventoDto = z.object({

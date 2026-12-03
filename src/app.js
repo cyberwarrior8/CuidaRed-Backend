@@ -16,6 +16,7 @@ import {
 } from './modules/access/browser-session.js';
 import { requireSession } from './modules/access/require-session.js';
 import { createAgendaRouter } from './modules/agenda/agenda-routes.js';
+import { createAsistenteRouter } from './modules/asistente/asistente-routes.js';
 import { createAlertasRouter } from './modules/alertas/alertas-routes.js';
 import { createCatalogosRouter } from './modules/catalogos/catalogos-routes.js';
 import { createCuentaRouter } from './modules/cuentas/cuenta-routes.js';
@@ -25,8 +26,10 @@ import { createEnvejecientesRouter } from './modules/envejecientes/envejecientes
 import { createMiembrosRouter } from './modules/miembros/miembros-routes.js';
 import { createMisMembresiasRouter } from './modules/miembros/mis-membresias-routes.js';
 import { createNecesidadesRouter } from './modules/necesidades/necesidades-routes.js';
+import { createCuidadosRouter } from './modules/cuidados/cuidados-routes.js';
 import { createSeguimientoRouter } from './modules/seguimiento/seguimiento-routes.js';
 import { createSyncRouter } from './modules/sync/sync-routes.js';
+import { createSoporteRouter } from './modules/soporte/soporte-routes.js';
 import { createVisitasRouter } from './modules/visitas/visitas-routes.js';
 import { createWebPushRouter } from './modules/web-push/web-push-routes.js';
 import { createBackofficeRouter } from './modules/backoffice/backoffice-routes.js';
@@ -47,6 +50,7 @@ export function createApp({
   stripe = null,
   stripeSystemRpc = null,
   now = () => new Date(),
+  geminiClassifier,
 }) {
   const recordLog = createSystemLogger(adminGateway, audit);
   const deps = {
@@ -57,6 +61,7 @@ export function createApp({
     stripe,
     stripeSystemRpc,
     now,
+    geminiClassifier,
     recordLog,
     auditAccess: auditAccess(adminGateway, audit),
   };
@@ -104,6 +109,10 @@ export function createApp({
   // Un lote de sync con observaciones y necesidades puede superar 16 kB; solo esa ruta admite más. Si el analizador
   // de la ruta ya leyó el cuerpo, el global no vuelve a leerlo.
   app.use('/api/v1/cuentas/:cuentaId/sync', express.json({ limit: '256kb', strict: true }));
+  app.post(
+    '/api/v1/publico/solicitudes-visita/evidencias',
+    express.json({ limit: '3mb', strict: true }),
+  );
   app.use(express.json({ limit: '16kb', strict: true }));
   app.get('/health/live', (_req, res) => res.json({ status: 'ok' }));
   // Módulo Backoffice exclusivo para administración interna de plataforma (BO-01, BO-02)
@@ -131,11 +140,14 @@ export function createApp({
   enCuenta.use(requireCuenta());
   enCuenta.use(createCuentaRouter(deps));
   enCuenta.use(createMiembrosRouter(deps));
+  enCuenta.use(createSoporteRouter(deps));
   enCuenta.use(createEnvejecientesRouter(deps));
   enCuenta.use(createSeguimientoRouter(deps));
   enCuenta.use(createVisitasRouter(deps));
   enCuenta.use(createAgendaRouter(deps));
+  enCuenta.use(createAsistenteRouter(deps));
   enCuenta.use(createNecesidadesRouter(deps));
+  enCuenta.use(createCuidadosRouter(deps));
   enCuenta.use(createAlertasRouter(deps));
   enCuenta.use(createReportesRouter(deps));
   enCuenta.use(createSuscripcionesRouter(deps));
@@ -155,6 +167,12 @@ export function createApp({
     const status = known ? error.status : 500;
     const code = known ? error.code : 'INTERNAL_ERROR';
     res.locals.errorCode = code;
+    if (status >= 500)
+      res.locals.diagnosticoDependencia = {
+        dependencia: error.dependency,
+        estado: error.upstreamStatus,
+        codigo: error.upstreamCode,
+      };
     if (!known) res.locals.unexpectedError = error;
     audit({
       requestId: res.locals.requestId,

@@ -96,6 +96,12 @@ Si el paso 3 falla tras crear la identidad, la identidad queda sin membresía. R
 
 ### Aceptar o rechazar (`/me/membresias/:id/…`)
 
+Una misma identidad puede tener membresías en varias cuentas, incluso con tipos y roles diferentes. Por ejemplo, Cuidador de una Familia y Coordinador de una Organización: se reutiliza el correo y la cédula existentes, se omite la creación/invitación de Auth y se crea únicamente la membresía pendiente del destino. La persona conserva su contraseña y debe aceptar esa nueva membresía. El índice `uq_membresia_vigente` limita la pareja usuario/cuenta; no limita globalmente el correo a una sola cuenta.
+
+`IDENTITY_MISMATCH` no significa que el correo esté ocupado en otra cuenta: correo y cédula deben identificar el mismo perfil activo. No se revela la cédula correcta ni se sustituye con los datos del formulario. La PWA explica cómo comprobarla en Mi perfil. El estado y los permisos se consultan de nuevo al seleccionar cada cuenta; una cuenta Familia sigue sin el módulo operativo de Visitas.
+
+La suite local `pruebas-cuidados-020.sql` incluye el recorrido real preparar → agregar → aceptar → consultar ambos contextos, comprobación de una única identidad Auth, duplicados limitados al destino, cédula incorrecta y aceptación por un tercero. Se ejecuta únicamente en una base desechable, con datos sintéticos y rollback; no invita a personas reales.
+
 Solo la persona invitada y solo sobre su membresía **pendiente** (la de otra persona o inexistente es 404; si ya no está pendiente, `CR_ESTADO_INVALIDO`). Aceptar vuelve a comprobar el cupo del plan (puede haber cambiado desde la invitación; los Voluntarios no consumen cupo), pasa a `activa` y fija `fecha_inicio` = hoy. Rechazar pasa a `inactiva` con `fecha_fin` = hoy; se puede volver a invitar. Así funciona también la invitación de una persona nueva cuando activa su cuenta (fase 1): al entrar, sus membresías pendientes aparecen en `GET /me` (`cuentas[]`, con `membresia_id`) y se aceptan aquí.
 
 ### Cambiar rol (V2: historial)

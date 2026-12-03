@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { createCollectionQuery, paginatedResponse } from '../../lib/collection-query.js';
-import { unavailable } from '../../lib/errors.js';
+import { AppError, unavailable } from '../../lib/errors.js';
 import './cuentas-errors.js';
 import { configuracionDto, contextoDto, detalleCuentaDto, suscripcionDto } from './cuentas-dto.js';
 import { createCuentasRepository } from './cuentas-repository.js';
@@ -17,10 +17,18 @@ const queryAuditoria = createCollectionQuery({
   sortableFields: ['fecha'],
   defaultSort: '-fecha',
   tieBreaker: 'fecha',
+  filterSchemas: {
+    desde: z.iso.date(),
+    hasta: z.iso.date(),
+    accion: z.enum(['alta', 'actualizacion', 'baja', 'exportacion']),
+    entidad: z.string().regex(/^[a-z][a-z0-9_]{0,79}$/),
+    actor: z.string().trim().min(2).max(80),
+  },
 });
 const eventoAuditoria = z.object({
   auditoria_id: z.string(),
   actor: z.string().nullable(),
+  referencia: z.string().nullable().optional(),
   // `exportacion`: exportaciones de reportes e informes médicos (fase 7); las demás entidades no cambian.
   accion: z.enum(['alta', 'actualizacion', 'baja', 'exportacion']),
   entidad: z.string(),
@@ -83,12 +91,20 @@ export function createCuentaRouter({ audit }) {
 
   router.get('/auditoria', requirePermiso('auditoria:ver'), async (req, res) => {
     const query = queryAuditoria(req.query);
-    const raw = await res.locals.access.repository.rpc('api_auditoria_cuenta', {
-      p_cuenta_id: cuentaId(res),
-      p_limite: query.limit,
-      p_desplazamiento: query.offset,
-      p_desc: query.sort[0].direction === 'desc',
-    });
+    if (query.filters.desde && query.filters.hasta && query.filters.desde > query.filters.hasta) {
+      throw new AppError(422, 'INVALID_INPUT', 'Revisa el rango de fechas.');
+    }
+    const filtrada = Object.keys(query.filters).length > 0;
+    const raw = await res.locals.access.repository.rpc(
+      filtrada ? 'api_auditoria_filtrada_cuenta' : 'api_auditoria_cuenta',
+      {
+        p_cuenta_id: cuentaId(res),
+        p_limite: query.limit,
+        p_desplazamiento: query.offset,
+        p_desc: query.sort[0].direction === 'desc',
+        ...(filtrada ? { p_filtros: query.filters } : {}),
+      },
+    );
     const eventos = z
       .object({ items: z.array(eventoAuditoria), total: z.int().min(0) })
       .safeParse(raw);

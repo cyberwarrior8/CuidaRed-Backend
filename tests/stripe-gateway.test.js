@@ -13,6 +13,51 @@ const checkoutUrl = 'https://checkout.stripe.com/c/pay/session-fixture';
 const idempotencyKey = 'cuidared:prueba:123';
 
 describe('gateway Stripe Sandbox', () => {
+  it('clasifica un fallo de conexión sin conservar el mensaje ni datos del proveedor', async () => {
+    const causa = Object.assign(new Error('dato-privado-del-proveedor'), {
+      type: 'StripeConnectionError',
+      statusCode: 502,
+      raw: { secreto: 'dato-privado-del-proveedor' },
+    });
+    const gateway = createStripeGateway(env, {
+      createClient: () => ({ events: { list: vi.fn().mockRejectedValue(causa) } }),
+    });
+    const error = await gateway.listEvents({ desde: 100, hasta: 200 }).catch((e) => e);
+    expect(error).toMatchObject({
+      status: 503,
+      dependency: 'stripe',
+      upstreamStatus: 502,
+      upstreamCode: 'STRIPE_CONNECTION_ERROR',
+    });
+    expect(JSON.stringify(error)).not.toContain('dato-privado');
+    expect(error.cause).toBeUndefined();
+  });
+  it('consulta eventos de Sandbox con una ventana acotada y paginación sin aceptar modo real', async () => {
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce({ data: [{ id: 'evt_fixture', livemode: false }], has_more: true })
+      .mockResolvedValueOnce({ data: [{ livemode: true }], has_more: false });
+    const gateway = createStripeGateway(env, { createClient: () => ({ events: { list } }) });
+    await expect(
+      gateway.listEvents({ desde: 100, hasta: 200, cursor: 'evt_anterior' }),
+    ).resolves.toMatchObject({ has_more: true });
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({
+        created: { gte: 100, lte: 200 },
+        limit: 100,
+        starting_after: 'evt_anterior',
+        types: expect.arrayContaining(['invoice.paid', 'refund.updated']),
+      }),
+    );
+    await expect(gateway.listEvents({ desde: 100, hasta: 200 })).rejects.toMatchObject({
+      status: 503,
+    });
+    await expect(gateway.listEvents({ desde: 200, hasta: 100 })).rejects.toMatchObject({
+      status: 503,
+    });
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
   it('construye el SDK solo para claves de prueba y fija la versión', () => {
     const createClient = vi.fn(() => ({}));
     const live = { ...env, STRIPE_SECRET_KEY: ['sk', 'live', 'EjemploInexistente'].join('_') };
