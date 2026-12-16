@@ -132,8 +132,17 @@ export function createSupabaseGateway(env, fetchImpl = globalThis.fetch) {
        */
       const rpc = async (name, parameters = {}, rpcOptions = {}) => {
         if (!/^api_[a-z0-9_]+$/.test(name)) throw new Error('Nombre de RPC inválido.');
-        const { data, error } = await db.rpc(name, parameters);
-        if (error) throw mapRpcError(error, rpcOptions);
+        const { data, error, status } = await db.rpc(name, parameters);
+        if (error) {
+          const mapped = mapRpcError(error, rpcOptions);
+          if (mapped.status >= 500) {
+            mapped.dependency = 'supabase.' + name;
+            if (Number.isInteger(status) && status >= 100 && status <= 599)
+              mapped.upstreamStatus = status;
+            if (/^[a-z0-9_]{1,64}$/i.test(error.code ?? '')) mapped.upstreamCode = error.code;
+          }
+          throw mapped;
+        }
         return data;
       };
       /**

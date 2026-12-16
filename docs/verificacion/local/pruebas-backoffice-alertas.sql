@@ -4,7 +4,7 @@ begin;
 do $$
 declare
   v_titular uuid := pruebas.usuario('bo-alertas@example.test','00100007701');
-  v_cuenta bigint := pruebas.cuenta('familia',v_titular);
+  v_cuenta bigint := pruebas.cuenta('organizacion',v_titular);
   v_adulto uuid := pruebas.envejeciente(v_cuenta,'Adulto','Seguimiento');
   v_hoy date := cuidared_interno.hoy();
   v_parametro smallint;

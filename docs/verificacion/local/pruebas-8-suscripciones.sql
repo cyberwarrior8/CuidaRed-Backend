@@ -101,7 +101,8 @@ begin
   v_base := jsonb_build_object('intento_id', v_intento, 'suscripcion_id', 'sub_fixture', 'cliente_id', 'cus_fixture',
     'estado_proveedor', 'active', 'cancelacion_programada', false);
   v_factura := v_base || jsonb_build_object('factura_id', 'in_fixture', 'price_id', v_checkout->>'price_id',
-    'periodo_inicio', v_ahora, 'periodo_fin', v_fin, 'fecha_pago', v_ahora, 'moneda', 'USD', 'importe_centavos', 1200);
+    'periodo_inicio', v_ahora, 'periodo_fin', v_fin, 'fecha_pago', v_ahora, 'moneda', 'USD', 'importe_centavos', 1200,
+    'cargo_id', 'py_fixture');
 
   set local role service_role;
   perform cuidared_api.api_stripe_asociar_checkout(v_intento, 'cs_test_fixture');
@@ -132,6 +133,8 @@ begin
   perform pruebas.afirmar(cuidared_interno.acceso_operativo(v_cuenta), 'la factura pagada recupera acceso de inmediato');
   perform pruebas.afirmar((select count(*) = 1 and bool_and(estado = 'completado') from cuidared.pago
     where cuenta_id = v_cuenta and stripe_invoice_id = 'in_fixture'), 'el fallo anterior no revierte un pago');
+  perform pruebas.afirmar((select stripe_cargo_id = 'py_fixture' from cuidared.pago
+    where stripe_invoice_id = 'in_fixture'), 'el cargo py_ confirmado activa la cuenta y conserva su identificador');
 
   perform pruebas.como(v_titular);
   set local role authenticated;

@@ -3,6 +3,17 @@ import { AppError, unavailable } from '../../lib/errors.js';
 import { registerBusinessErrors } from '../../lib/business-errors.js';
 
 registerBusinessErrors({
+  CR_BO_TITULAR_CONFLICTO: {
+    status: 409,
+    publicCode: 'OWNER_IDENTITY_CONFLICT',
+    message:
+      'El correo y la cédula no corresponden a una misma persona activa. Revisa sus datos o su estado.',
+  },
+  CR_BO_ALTA_CONFLICTO: {
+    status: 409,
+    publicCode: 'IDEMPOTENCY_CONFLICT',
+    message: 'Esta solicitud ya se utilizó con otros datos. Abre un nuevo registro.',
+  },
   CR_BO_ULTIMO_GESTOR: {
     status: 409,
     publicCode: 'LAST_MANAGER',
@@ -44,6 +55,32 @@ export function createBackofficeRepository(adminGateway) {
       rpc('sesion', { ...session(context), p_accion: action, ...auditContext(req) }),
     read: (context, resource, filters = {}) =>
       rpc('leer', { ...session(context), p_recurso: resource, p_filtros: filters }),
+    supervision: (context, meses) => rpc('supervision', { ...session(context), p_meses: meses }),
+    pruebaReglas: (context, cuenta) =>
+      rpc('prueba_reglas', { ...session(context), p_cuenta: cuenta ?? null }),
+    registroCatalogos: (context) => rpc('registro_catalogos', session(context)),
+    catalogosDefiniciones: (context) => rpc('catalogos_definiciones', session(context)),
+    catalogoListar: (context, catalogo, filtros) =>
+      rpc('catalogo_listar', { ...session(context), p_catalogo: catalogo, p_filtros: filtros }),
+    catalogoGuardar: (context, catalogo, id, datos, version, motivo, req) =>
+      rpc('catalogo_guardar', {
+        ...session(context),
+        p_catalogo: catalogo,
+        p_id: id,
+        p_datos: datos,
+        p_version: version,
+        p_motivo: motivo,
+        ...auditContext(req),
+      }),
+    prepararRegistro: (context, data) =>
+      rpc('registro_preparar', { ...session(context), p_datos: data }),
+    crearRegistro: (context, data, motivo, req) =>
+      rpc('registro_crear', {
+        ...session(context),
+        p_datos: data,
+        p_motivo: motivo,
+        ...auditContext(req),
+      }),
     mutate: (context, action, data, motivo, req) =>
       rpc('mutar', {
         ...session(context),

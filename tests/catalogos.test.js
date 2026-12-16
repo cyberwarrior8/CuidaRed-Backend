@@ -24,7 +24,7 @@ describe('CR-165: GET /catalogos/:catalogo', () => {
     const rpc = rpcPorNombre({ api_catalogo: () => catalogo(provincias) });
     const res = await pedir(crearApp({ rpc }).app, 'provincias').expect(200);
     expect(res.body).toEqual({ data: provincias });
-    expect(res.headers['cache-control']).toBe('private, max-age=300');
+    expect(res.headers['cache-control']).toBe('no-store');
     expect(rpc).toHaveBeenCalledWith('api_catalogo', { p_nombre: 'provincias', p_filtro: {} });
   });
 
@@ -37,7 +37,7 @@ describe('CR-165: GET /catalogos/:catalogo', () => {
     expect(rpc).not.toHaveBeenCalledWith('api_contexto_cuenta', expect.anything());
   });
 
-  it('publica exactamente los 16 catálogos acordados y nada más', async () => {
+  it('publica exactamente los 19 catálogos acordados y nada más', async () => {
     expect(Object.keys(CATALOGOS).sort()).toEqual(
       [
         'provincias',
@@ -56,13 +56,16 @@ describe('CR-165: GET /catalogos/:catalogo', () => {
         'tipos-alerta',
         'tipos-indicacion',
         'metodos-pago',
+        'unidades',
+        'parentescos',
+        'condiciones-generales',
       ].sort(),
     );
     const rpc = rpcPorNombre({ api_catalogo: ({ p_nombre }) => catalogo([{ nombre: p_nombre }]) });
     const { app } = crearApp({ rpc });
     for (const nombre of Object.keys(CATALOGOS)) {
       const res = await pedir(app, nombre).expect(200);
-      expect(res.headers['cache-control']).toBe('private, max-age=300');
+      expect(res.headers['cache-control']).toBe('no-store');
     }
   });
 
@@ -135,7 +138,7 @@ describe('CR-165: GET /catalogos/:catalogo', () => {
         data: municipios,
         meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
       });
-      expect(res.headers['cache-control']).toBe('private, max-age=300');
+      expect(res.headers['cache-control']).toBe('no-store');
       expect(rpc).toHaveBeenCalledWith('api_catalogo', {
         p_nombre: 'municipios',
         p_filtro: {

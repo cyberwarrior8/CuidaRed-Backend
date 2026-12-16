@@ -55,12 +55,20 @@ function leerConsulta(nombre, query) {
 export function createCatalogosRouter(deps) {
   const router = Router({ mergeParams: true });
   // Un solo caché por instancia de la API; la clave incluye catálogo, filtros y página, nunca datos del usuario.
-  const cache = createTtlCache({ now: () => (deps.now?.() ?? new Date()).getTime() });
+  const cache =
+    deps.catalogosCache ?? createTtlCache({ now: () => (deps.now?.() ?? new Date()).getTime() });
+  let observando = false;
 
   router.get('/catalogos/:catalogo', async (req, res) => {
     const { catalogo } = req.params;
     if (!Object.hasOwn(CATALOGOS, catalogo)) throw noEncontrado();
     const { filtro, paginacion } = leerConsulta(catalogo, req.query);
+    if (!observando && deps.adminGateway?.watchBackoffice) {
+      deps.adminGateway.watchBackoffice((tema) => {
+        if (tema === 'catalogos' || tema === 'recuperado') cache.clear();
+      });
+      observando = true;
+    }
     const repositorio = createCatalogosRepository(res.locals.access.repository.rpc);
     const { items, total } = await cache.get(JSON.stringify([catalogo, filtro]), () =>
       repositorio.catalogo(catalogo, filtro),
@@ -71,8 +79,8 @@ export function createCatalogosRouter(deps) {
     } catch {
       throw unavailable();
     }
-    // La API responde `no-store` por defecto; los catálogos son referencia y pueden guardarse 5 minutos.
-    res.set('Cache-Control', 'private, max-age=300');
+    // La caché de servidor se invalida al publicar cambios; el navegador no conserva una copia obsoleta.
+    res.set('Cache-Control', 'no-store');
     res.json(cuerpo);
   });
 

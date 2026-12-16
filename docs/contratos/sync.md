@@ -10,7 +10,7 @@ Las convenciones de errores y cuerpos son las de [CR-162](../CONVENCIONES-API.md
 
 ## Decisiones
 
-El 14/11/2026 se confirmó que las necesidades reutilizan las reglas de visitas y la cola en memoria de la pestaña. La autorización requiere tanto el permiso de la acción específica como sync:usar.
+El 14/11/2026 se confirmó que las necesidades reutilizan las reglas de visitas y la cola en memoria de la pestaña. El 04/12/2026 se aprobó conservar también esas capturas por identidad en IndexedDB, incluso después de cerrar la pestaña. La autorización requiere tanto el permiso de la acción específica como sync:usar.
 
 | Tema                          | Decisión                                                                                                                                                                                                                                                                                                                                           | Origen                                                  |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -199,7 +199,7 @@ La trazabilidad persistente es la tabla `operacion_sync`.
 
 La cola guarda las capturas de visitas de Organización en IndexedDB por usuario. El mismo usuario recupera las pendientes al abrir CuidaRed en el mismo navegador, incluso después de cerrar la pestaña. Las capturas se eliminan cuando el servidor confirma el resultado definitivo o cuando el usuario descarta un rechazo.
 
-Las capturas de necesidades permanecen en memoria y se limpian al cerrar la pestaña, finalizar la sesión o cambiar de usuario. La cola agrupa ambas clases de operación por cuenta y envía hasta 25 por lote al recuperar la conexión. Para registrar una necesidad sin conexión se requieren los catálogos y expedientes ya consultados. La actualización de estado usa la versión que la aplicación tenía en memoria.
+Las capturas de necesidades se confirman en IndexedDB antes de indicar éxito local y se recuperan para la misma identidad al reabrir la PWA. Otra identidad no las ve, no las envía ni las elimina. El cierre de sesión desmonta la cola en memoria; la persistencia no se borra hasta la confirmación del servidor o un descarte explícito. La cola agrupa ambas clases de operación por cuenta y envía hasta 25 por lote al recuperar la conexión. Para registrar una necesidad sin conexión se requieren los catálogos y expedientes ya consultados. La actualización de estado usa la versión que la aplicación tenía en memoria.
 
 ## Persistencia
 

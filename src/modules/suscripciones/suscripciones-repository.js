@@ -56,7 +56,7 @@ const operacionesSistema = new Set([
   'api_stripe_confirmar_cancelacion',
 ]);
 
-// Los registros autenticados usan el JWT de quien opera. Solo el coordinador del webhook usa esta conexión.
+// Los registros de cuenta usan el JWT de quien opera. Solo los procesos internos de Stripe usan esta conexión.
 export function createStripeSystemRpc(env) {
   if (!env.STRIPE_SANDBOX_ENABLED) return null;
   const client = createSystemClient(env);

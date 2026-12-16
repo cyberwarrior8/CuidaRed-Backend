@@ -6,8 +6,18 @@ import { z } from 'zod';
 import { AppError, unavailable } from '../../lib/errors.js';
 import { brandUrl, prepareLogo } from './backoffice-brand.js';
 import { createBackofficeRepository } from './backoffice-repository.js';
-import { backofficeClaims, requireBackoffice, requireRole } from './require-backoffice.js';
+import { registrarOrganizacion } from './backoffice-registro.js';
+import {
+  backofficeClaims,
+  requireBackoffice,
+  requireRole,
+  restoreBackofficeSession,
+} from './require-backoffice.js';
 import { montarPreciosStripe } from '../suscripciones/suscripciones-backoffice.js';
+import { correoVisitaConfigurado } from '../../config/env.js';
+import { streamSignals as stream } from '../../lib/event-stream.js';
+import { createBackofficeSoporteRouter } from '../soporte/soporte-routes.js';
+import { createBackofficeCatalogosRouter } from './backoffice-catalogos.js';
 import {
   credenciales,
   edit,
@@ -17,6 +27,7 @@ import {
   parse,
   planId,
   query,
+  registroOrganizacion,
   usuario,
   variante,
 } from './backoffice-schemas.js';
@@ -31,34 +42,14 @@ const frontendMessages = {
   'api.network': 'Fallo de red de la PWA',
 };
 
-function stream(res, adminGateway, temas, duration) {
-  if (!adminGateway) throw unavailable();
-  res.status(200).set({
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache, no-transform',
-    'X-Accel-Buffering': 'no',
-  });
-  res.flushHeaders();
-  const send = (tema) => {
-    if (!res.writableEnded && !res.destroyed)
-      res.write('data: ' + JSON.stringify({ tema }) + '\n\n');
-  };
-  send('conexion');
-  const unsubscribe = adminGateway.watchBackoffice((tema) => {
-    if (temas.has(tema)) send(tema);
-  });
-  const heartbeat = setInterval(() => {
-    if (!res.writableEnded && !res.destroyed) res.write(': latido\n\n');
-  }, 15000);
-  const timeout = setTimeout(() => res.end(), duration);
-  res.on('close', () => {
-    unsubscribe();
-    clearInterval(heartbeat);
-    clearTimeout(timeout);
-  });
-}
-
-export function createBackofficeRouter({ env, gateway, adminGateway, recordLog, stripe }) {
+export function createBackofficeRouter({
+  env,
+  gateway,
+  adminGateway,
+  recordLog,
+  stripe,
+  catalogosCache,
+}) {
   const router = Router();
   const repository = createBackofficeRepository(adminGateway);
   const limited = rateLimit({
@@ -142,7 +133,15 @@ export function createBackofficeRouter({ env, gateway, adminGateway, recordLog, 
     res.status(204).end();
   });
 
+  router.get('/sesion/restaurar', restoreBackofficeSession(gateway, repository));
   router.use(requireBackoffice(gateway, repository));
+  router.use(
+    createBackofficeCatalogosRouter({
+      repository,
+      onCatalogoChanged: () => catalogosCache?.clear(),
+    }),
+  );
+  router.use(createBackofficeSoporteRouter({ adminGateway }));
   const context = (res) => res.locals.backoffice;
   const account = (req, res) => {
     const cuenta = parse(id, req.params.cuentaId);
@@ -172,7 +171,46 @@ export function createBackofficeRouter({ env, gateway, adminGateway, recordLog, 
     });
   };
   read('/resumen', 'resumen');
+  router.get('/supervision', requireRole(repository, ...all), async (req, res) => {
+    const { meses } = parse(z.strictObject({ meses: z.enum(['6', '12']).default('6') }), req.query);
+    const data = await repository.supervision(context(res), Number(meses));
+    res.json({
+      data: {
+        ...data,
+        servicios: {
+          solicitudes_publicas: Boolean(env.VISITAS_PUBLICAS_HABILITADAS),
+          correo: {
+            habilitado: env.VISITAS_CORREO_HABILITADO !== false,
+            configurado: correoVisitaConfigurado(env),
+            proveedor: env.VISITAS_CORREO_PROVEEDOR === 'smtp' ? 'smtp' : 'resend',
+          },
+          web_push: Boolean(env.WEB_PUSH_ENABLED),
+        },
+      },
+    });
+  });
   read('/cuentas', 'cuentas', all, undefined, true);
+  router.get('/registro/catalogos', requireRole(repository, 'super_admin'), async (_req, res) => {
+    res.json({ data: await repository.registroCatalogos(context(res)) });
+  });
+  router.post('/cuentas', requireRole(repository, 'super_admin'), limited, async (req, res) => {
+    const { motivo, ...datos } = parse(registroOrganizacion, req.body);
+    const data = await registrarOrganizacion(
+      { repository, adminGateway },
+      context(res),
+      datos,
+      motivo,
+      req,
+    );
+    res
+      .status(201)
+      .location('/api/admin/cuentas/' + data.cuenta_id)
+      .json({ data });
+  });
+  router.get('/pruebas/reglas', requireRole(repository, ...all), async (req, res) => {
+    const { cuenta } = parse(z.strictObject({ cuenta: id.optional() }), req.query);
+    res.json({ data: await repository.pruebaReglas(context(res), cuenta) });
+  });
   read('/cuentas/:cuentaId', 'detalle', all, (req, res) => ({ cuenta: account(req, res) }));
   read(
     '/cuentas/:cuentaId/pagos',
@@ -352,6 +390,16 @@ export function createBackofficeRouter({ env, gateway, adminGateway, recordLog, 
     });
   });
   router.post(
+    '/logos/:variante/validar',
+    requireRole(repository, 'super_admin'),
+    express.raw({ type: ['image/png', 'image/svg+xml'], limit: '2mb' }),
+    async (req, res) => {
+      const variant = parse(variante, req.params.variante);
+      const { data } = await prepareLogo(req.body, req.get('content-type')?.split(';')[0], variant);
+      res.set('Cache-Control', 'no-store').type('image/png').send(data);
+    },
+  );
+  router.post(
     '/logos/:variante/publicar',
     requireRole(repository, 'super_admin'),
     express.raw({ type: ['image/png', 'image/svg+xml'], limit: '2mb' }),
@@ -393,8 +441,10 @@ export function createBackofficeRouter({ env, gateway, adminGateway, recordLog, 
         'degradado',
         'recuperado',
         'operacion',
+        'soporte',
         'logs',
         'marca',
+        'catalogos',
         ...(current.rol === 'soporte' ? [] : ['auditoria', 'configuracion']),
       ]),
       45000,

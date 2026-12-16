@@ -17,7 +17,7 @@ Prefijo `/api/v1/cuentas/:cuentaId`. La sesión y la membresía activa son oblig
 | `POST /suscripcion/cambio-plan` | Cuerpo con los mismos campos que Checkout. Devuelve 202 con `modo: inmediato\|proximo_corte` y `url: null` o una factura alojada por Stripe para completar la confirmación. |
 | `POST /suscripcion/cancelacion` | Sin cuerpo. Devuelve 204 tras programar el fin de la renovación. Conserva el período ya pagado. |
 
-Una oferta contiene `codigo`, `nombre`, `periodicidad`, `importe_centavos`, `moneda`, `limites`, `funcionalidades`, `actual`, `publicada`, `en_curso` y `version`. Los importes se expresan en centavos de USD. Cada modalidad mensual y anual usa su propio Price de Sandbox. Solo la organización solicitante puede contratar su cotización. Si se publica otra versión antes de que confirme la compra o el cambio, el servidor responde 409 `QUOTE_UPDATED`. La reanudación comprueba la versión del intento original. La prueba gratuita es la única modalidad sin pago. Al vencer, la cuenta conserva el acceso a la gestión de la cuenta y la suscripción según sus permisos. [Retiro del plan gratuito](../CAMBIOS-SCHEMA-CUIDARED.md#cuidared-014--retiro-del-plan-gratuito-de-backoffice)
+Una oferta contiene `codigo`, `nombre`, `periodicidad`, `importe_centavos`, `moneda`, `limites`, `funcionalidades`, `actual`, `publicada`, `en_curso` y `version`. Los importes se expresan en centavos de USD. Cada modalidad mensual y anual usa su propio Price de Sandbox. Solo la organización solicitante puede contratar su cotización. Si se publica otra versión antes de que confirme la compra o el cambio, el servidor responde 409 `QUOTE_UPDATED`. La reanudación comprueba la versión del intento original. La prueba gratuita es la única modalidad sin pago. Al vencer, la cuenta conserva el acceso a la gestión de la cuenta y la suscripción según sus permisos. [Retiro del plan gratuito](../CAMBIOS-SCHEMA-SUSCRIPCIONES.md#cuidared-014--retiro-del-plan-gratuito-de-backoffice)
 
 El historial incluye `pago_id`, `plan`, `periodicidad`, `importe_centavos`, `moneda`, `estado`, `fecha` e `importe_reembolsado_centavos`. Los reembolsos se gestionan en Stripe Sandbox. CuidaRed muestra su resultado conciliado en el historial.
 
@@ -34,6 +34,10 @@ Las consultas devuelven `disponibles` y `bloqueos` para indicar si falta activar
 `PATCH /api/admin/planes/:id` permite editar los límites de adultos y usuarios del equipo. Acepta también `cuidadores` como entero positivo para Básico Familiar. El límite se aplica al guardar y se muestra en la siguiente consulta de catálogo.
 
 ## Confirmación y conciliación
+
+Los cargos verificados pueden tener prefijo `ch_` o `py_`. Las facturas, pagos y reembolsos conservan el identificador original de Stripe.
+
+Como respaldo de desarrollo, `STRIPE_LOCAL_RECONCILIATION_ENABLED=true` consulta los eventos auténticos de la API de Stripe cada 30 segundos y aplica el mismo servicio transaccional. La opción está desactivada por defecto y solo funciona en `NODE_ENV=development`, con Sandbox habilitado. No agrega rutas públicas ni acepta una confirmación enviada por el cliente. Recupera hasta 30 días de eventos, con un límite de 1.000 por ventana y deduplicación por evento y factura. En producción se utiliza el webhook firmado. [Configuración y recuperación local](../stripe/README.md).
 
 `POST /api/v1/webhooks/stripe` verifica la firma sobre el cuerpo original. Rechaza eventos de modo real antes de consultar al proveedor. Para facturas agrega únicamente los campos necesarios y verifica el vínculo entre Customer, suscripción de Sandbox y la cuenta. El procesamiento de un evento y la actualización de pagos y vigencia se guardan en una transacción. Las facturas y eventos duplicados conservan un único registro.
 

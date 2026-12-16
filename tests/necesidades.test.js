@@ -139,6 +139,24 @@ describe('consultas de necesidades', () => {
 });
 
 describe('registro y priorización de necesidades', () => {
+  it('el familiar registra necesidades; la RPC conserva el alcance del adulto y no permite editar', async () => {
+    const rpc = cuentaCon('familiar', 'organizacion', { api_necesidad_crear: () => necesidad });
+    const { app } = crearApp({ rpc });
+    await conSesion(
+      request(app)
+        .post(alta)
+        .send({ necesidad_id: 3, prioridad_id: 1, descripcion: 'Solicitud familiar sintética' }),
+    ).expect(201);
+    await conSesion(
+      request(app)
+        .patch(ruta + '/' + ocurrencia)
+        .send({ prioridad_id: 1 }),
+    ).expect(403);
+    expect(rpc).toHaveBeenCalledWith(
+      'api_necesidad_crear',
+      expect.objectContaining({ p_cuenta_id: '7', p_envejeciente_id: adulto }),
+    );
+  });
   const cuerpo = { necesidad_id: 3, prioridad_id: 1, descripcion: 'Necesidad de prueba' };
 
   it('registra una ocurrencia con sus datos y audita sin copiar sus datos', async () => {
@@ -213,17 +231,14 @@ describe('registro y priorización de necesidades', () => {
     ]);
   });
 
-  it.each(['familiar', 'voluntario'])(
-    'el rol %s no escribe ni consulta candidatos',
-    async (rol) => {
-      const rpc = cuentaCon(rol, 'organizacion');
-      const { app } = crearApp({ rpc });
-      await conSesion(request(app).post(alta).send(cuerpo)).expect(403);
-      await conSesion(request(app).get(`${alta}/candidatos`)).expect(403);
-      expect(rpc.mock.calls.map(([nombre]) => nombre)).toEqual([
-        'api_contexto_cuenta',
-        'api_contexto_cuenta',
-      ]);
-    },
-  );
+  it.each(['voluntario'])('el rol %s no escribe ni consulta candidatos', async (rol) => {
+    const rpc = cuentaCon(rol, 'organizacion');
+    const { app } = crearApp({ rpc });
+    await conSesion(request(app).post(alta).send(cuerpo)).expect(403);
+    await conSesion(request(app).get(`${alta}/candidatos`)).expect(403);
+    expect(rpc.mock.calls.map(([nombre]) => nombre)).toEqual([
+      'api_contexto_cuenta',
+      'api_contexto_cuenta',
+    ]);
+  });
 });

@@ -593,6 +593,84 @@ describe('webhook de Stripe', () => {
     expect(stripeSystemRpc).not.toHaveBeenCalled();
   });
 
+  it('confirma una factura pagada cuyo cargo verificado tiene prefijo py_', async () => {
+    const { http, stripe, stripeSystemRpc } = app();
+    stripe.verifyEvent.mockReturnValue(evento('invoice.paid', invoice));
+    stripe.listInvoicePayments.mockResolvedValueOnce([
+      {
+        ...invoicePayment,
+        payment: {
+          type: 'payment_intent',
+          payment_intent: { status: 'succeeded', latest_charge: 'py_CuidaRed' },
+        },
+      },
+    ]);
+    await recibido(http).expect(204);
+    expect(stripeSystemRpc).toHaveBeenCalledWith(
+      'api_stripe_procesar_evento',
+      expect.objectContaining({
+        p_datos: expect.objectContaining({
+          cargo_id: 'py_CuidaRed',
+          factura_id: invoice.id,
+          importe_centavos: 950,
+        }),
+      }),
+    );
+  });
+
+  it('no confirma cargos de prefijo desconocido aunque el intento figure pagado', async () => {
+    const { http, stripe, stripeSystemRpc } = app();
+    stripe.verifyEvent.mockReturnValue(evento('invoice.paid', invoice));
+    stripe.listInvoicePayments.mockResolvedValueOnce([
+      {
+        ...invoicePayment,
+        payment: {
+          type: 'payment_intent',
+          payment_intent: { status: 'succeeded', latest_charge: 'pm_Invalido' },
+        },
+      },
+    ]);
+    await recibido(http).expect(503);
+    expect(stripeSystemRpc).not.toHaveBeenCalled();
+  });
+
+  it.each(['charge.refunded', 'refund.created', 'refund.updated'])(
+    'concilia %s de un cargo py_ sin perder el vínculo con la factura',
+    async (type) => {
+      const { http, stripe, stripeSystemRpc } = app();
+      const cargo = {
+        id: 'py_CuidaRed',
+        livemode: false,
+        customer: subscription.customer,
+        payment_intent: 'pi_CuidaRed',
+        currency: 'usd',
+      };
+      stripe.verifyEvent.mockReturnValue(
+        evento(type, type === 'charge.refunded' ? cargo : { charge: cargo.id }),
+      );
+      stripe.retrieveCharge = vi.fn().mockResolvedValue(cargo);
+      stripe.listInvoicePaymentsByIntent = vi
+        .fn()
+        .mockResolvedValue([{ status: 'paid', invoice: invoice.id }]);
+      stripe.listChargeRefunds = vi
+        .fn()
+        .mockResolvedValue([{ status: 'succeeded', currency: 'usd', amount: 50 }]);
+      await recibido(http).expect(204);
+      expect(stripe.retrieveCharge).toHaveBeenCalledWith(cargo.id);
+      expect(stripeSystemRpc).toHaveBeenCalledWith(
+        'api_stripe_procesar_evento',
+        expect.objectContaining({
+          p_tipo: 'charge.refunded',
+          p_datos: expect.objectContaining({
+            cargo_id: cargo.id,
+            factura_id: invoice.id,
+            importe_reembolsado_centavos: 50,
+          }),
+        }),
+      );
+    },
+  );
+
   it('rechaza un evento live y no consulta al proveedor', async () => {
     const { http, stripe, stripeSystemRpc } = app();
     stripe.verifyEvent.mockReturnValueOnce(evento('invoice.paid', invoice, true));

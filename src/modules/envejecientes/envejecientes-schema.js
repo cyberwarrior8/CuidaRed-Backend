@@ -59,9 +59,16 @@ const telefonoOpcional = z
 // La edad (60 a 120 años) la valida la RPC con la fecha de negocio (D09); aquí, formato y rango del modelo.
 const fechaNacimiento = z.iso.date().refine((valor) => valor >= '1900-01-01');
 const municipioCod = z.string().regex(/^[0-9]{4,6}$/);
+// Los códigos activos se comprueban en PostgreSQL contra el catálogo administrable.
+// La forma HTTP sigue siendo cerrada y acotada; no se aceptan etiquetas libres como código.
 const condiciones = z
-  .array(z.enum(CONDICIONES))
-  .max(CONDICIONES.length)
+  .array(
+    z
+      .string()
+      .max(40)
+      .regex(/^[a-z]+(_[a-z]+)*$/),
+  )
+  .max(50)
   .transform((lista) => [...new Set(lista)]);
 const notaCondicion = z
   .string()

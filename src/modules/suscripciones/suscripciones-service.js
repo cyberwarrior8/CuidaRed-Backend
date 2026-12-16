@@ -50,6 +50,8 @@ const id = (value, prefix) => {
     ? raw
     : null;
 };
+// Stripe devuelve cargos `ch_` de tarjeta y `py_` de otros medios de pago.
+const cargoStripeId = (value) => id(value, 'ch_') ?? id(value, 'py_');
 const instante = (value) =>
   Number.isSafeInteger(value) && value > 0 && value < 253402300800
     ? new Date(value * 1000).toISOString()
@@ -172,8 +174,7 @@ async function cancelarRenovacionStripe(stripe, stripeSystemRpc, cuentaId, subId
     if (id(agenda.subscription, 'sub_') !== subId) throw unavailable();
     await stripe.releaseSchedule(programa, `cuidared:liberar:${programa}`);
     actual = await stripe.retrieveSubscription(subId);
-    if (actual.id !== subId || !contextoSuscripcion(actual) || actual.schedule)
-      throw unavailable();
+    if (actual.id !== subId || !contextoSuscripcion(actual) || actual.schedule) throw unavailable();
   }
   const resultado =
     actual.cancel_at_period_end === true || actual.status === 'canceled'
@@ -487,7 +488,7 @@ async function datosFactura(stripe, factura, event) {
         pago.payment.payment_intent?.status === 'succeeded',
     );
     if (!confirmado) return null;
-    cargoId = id(confirmado.payment.payment_intent.latest_charge, 'ch_');
+    cargoId = cargoStripeId(confirmado.payment.payment_intent.latest_charge);
     if (!cargoId) throw unavailable();
   }
   if (pagada) fechaPago = instante(factura.status_transitions?.paid_at);
@@ -566,11 +567,12 @@ async function datosEvento(stripe, event) {
       break;
     }
     case 'charge.refunded':
-      if (id(object, 'ch_')) return datosReembolso(stripe, await stripe.retrieveCharge(object.id));
+      if (cargoStripeId(object))
+        return datosReembolso(stripe, await stripe.retrieveCharge(object.id));
       break;
     case 'refund.created':
     case 'refund.updated': {
-      const cargoId = id(object?.charge, 'ch_');
+      const cargoId = cargoStripeId(object?.charge);
       if (cargoId) return datosReembolso(stripe, await stripe.retrieveCharge(cargoId));
       break;
     }

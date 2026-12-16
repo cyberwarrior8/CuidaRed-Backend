@@ -18,7 +18,8 @@ begin
   insert into cuidared.envejeciente_necesidad(envejeciente_id,necesidad_id,prioridad_id,descripcion,registrado_por)
     select v_adulto,n.necesidad_id,p.prioridad_id,'Prueba Web Push',v_titular
     from cuidared.necesidad n join cuidared.tipo_necesidad t using (tipo_necesidad_id)
-    cross join cuidared.prioridad p where t.codigo='transporte' and p.codigo='alta';
+    cross join cuidared.prioridad p where t.codigo='transporte' and p.codigo='alta'
+    order by n.necesidad_id limit 1;
   perform pruebas.afirmar((select count(*)=1 from cuidared.push_entrega),
     'se encola Web Push para el coordinador de Familia al generar la alerta de transporte');
 

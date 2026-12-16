@@ -9,13 +9,20 @@ export const ESTADOS_MEMBRESIA = ['pendiente', 'activa', 'inactiva'];
 
 const nombre = z.string().trim().min(1).max(100);
 
-export const invitarSchema = z.strictObject({
-  correo: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-  cedula: z.string().regex(/^\d{11}$/),
-  nombres: nombre,
-  apellidos: nombre,
-  rol: z.enum(ROLES),
-});
+export const invitarSchema = z
+  .strictObject({
+    correo: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+    cedula: z.string().regex(/^\d{11}$/),
+    nombres: nombre,
+    apellidos: nombre,
+    rol: z.enum(ROLES),
+    adultos_ids: z.array(z.uuid()).min(1).max(50).optional(),
+  })
+  .refine(
+    (v) =>
+      !v.adultos_ids ||
+      (v.rol === 'familiar' && new Set(v.adultos_ids).size === v.adultos_ids.length),
+  );
 export const cambiarRolSchema = z.strictObject({ rol: z.enum(ROLES) });
 export const titularidadSchema = z.strictObject({ membresia_id: jsonBigintId });
 export const cuidadorSchema = z.strictObject({

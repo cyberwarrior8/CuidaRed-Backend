@@ -2,6 +2,8 @@
 import { z } from 'zod';
 import { bigintId } from '../../lib/bigint-id.js';
 import { AppError } from '../../lib/errors.js';
+import { crearCuentaSchema } from '../cuentas/cuentas-schemas.js';
+import { invitarSchema } from '../miembros/miembros-schemas.js';
 
 export function parse(schema, value) {
   const result = schema.safeParse(value);
@@ -66,6 +68,16 @@ export const query = z
     hasta: f.hasta ? new Date(diaRD(f.hasta) + 86400000).toISOString() : undefined,
   }));
 export const edit = (fields) => z.strictObject({ ...fields, motivo });
+export const registroOrganizacion = crearCuentaSchema.omit({ tipo: true }).extend({
+  titular: z.strictObject({
+    correo: invitarSchema.shape.correo,
+    cedula: invitarSchema.shape.cedula,
+    nombres: invitarSchema.shape.nombres,
+    apellidos: invitarSchema.shape.apellidos,
+  }),
+  idempotencia: z.uuid(),
+  motivo,
+});
 export const frontendEvent = z.strictObject({
   evento: z.enum(['javascript.error', 'javascript.rejection', 'api.error', 'api.network']),
   requestId: z.uuid().optional(),

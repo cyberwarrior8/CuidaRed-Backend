@@ -5,10 +5,41 @@ import { AppError, unavailable } from '../../lib/errors.js';
 const apiVersion = '2026-11-18.endive';
 const pageSize = 100;
 const maxRefundPages = 10;
+const eventTypes = [
+  'invoice.paid',
+  'invoice.payment_failed',
+  'customer.subscription.created',
+  'customer.subscription.updated',
+  'customer.subscription.deleted',
+  'customer.subscription.pending_update_applied',
+  'customer.subscription.pending_update_expired',
+  'subscription_schedule.released',
+  'checkout.session.expired',
+  'charge.refunded',
+  'refund.created',
+  'refund.updated',
+];
 
-function stripeUnavailable() {
+const tiposErrorStripe = {
+  StripeConnectionError: 'STRIPE_CONNECTION_ERROR',
+  StripeAPIError: 'STRIPE_API_ERROR',
+  StripeAuthenticationError: 'STRIPE_AUTHENTICATION_ERROR',
+  StripePermissionError: 'STRIPE_PERMISSION_ERROR',
+  StripeRateLimitError: 'STRIPE_RATE_LIMIT_ERROR',
+  StripeInvalidRequestError: 'STRIPE_INVALID_REQUEST_ERROR',
+  StripeIdempotencyError: 'STRIPE_IDEMPOTENCY_ERROR',
+  StripeCardError: 'STRIPE_CARD_ERROR',
+};
+
+function stripeUnavailable(cause) {
   const error = unavailable();
   error.dependency = 'stripe';
+  if (Number.isInteger(cause?.statusCode) && cause.statusCode >= 100 && cause.statusCode <= 599)
+    error.upstreamStatus = cause.statusCode;
+  if (cause)
+    error.upstreamCode = Object.hasOwn(tiposErrorStripe, cause.type)
+      ? tiposErrorStripe[cause.type]
+      : 'STRIPE_UPSTREAM_ERROR';
   return error;
 }
 
@@ -20,9 +51,9 @@ function sandboxObject(value) {
 async function call(operation) {
   try {
     return await operation();
-  } catch {
+  } catch (error) {
     // El SDK puede incluir detalles del pago, del cliente y de la petición en su error.
-    throw stripeUnavailable();
+    throw stripeUnavailable(error);
   }
 }
 
@@ -103,6 +134,27 @@ export function createStripeGateway(
       return event;
     },
     retrievePrice: (id) => retrieve(() => stripe.prices.retrieve(id)),
+    retrieveEvent: (id) => retrieve(() => stripe.events.retrieve(id)),
+    async listEvents({ desde, hasta, cursor }) {
+      if (
+        !Number.isSafeInteger(desde) ||
+        !Number.isSafeInteger(hasta) ||
+        desde < 0 ||
+        hasta < desde
+      )
+        throw stripeUnavailable();
+      const page = await call(() =>
+        stripe.events.list({
+          types: eventTypes,
+          created: { gte: desde, lte: hasta },
+          limit: pageSize,
+          ...(cursor && { starting_after: cursor }),
+        }),
+      );
+      if (!Array.isArray(page?.data) || typeof page.has_more !== 'boolean')
+        throw stripeUnavailable();
+      return { data: page.data.map(sandboxObject), has_more: page.has_more };
+    },
     createPrice: (params, idempotencyKey) =>
       retrieve(() => stripe.prices.create(params, writeOptions(idempotencyKey))),
     async createCheckout(params, idempotencyKey) {

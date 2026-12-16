@@ -468,7 +468,7 @@ describe('ID03: alta del perfil con consentimiento y contactos', () => {
     ['zona demasiado larga', { zona: 'z'.repeat(61) }],
     ['dirección demasiado larga', { direccion: 'd'.repeat(151) }],
     ['autonomía fuera de lista', { autonomia: 'total' }],
-    ['condición fuera de catálogo', { condiciones: ['diabetes'] }],
+    ['código de condición con formato inválido', { condiciones: ['condición sin código'] }],
     ['condiciones que no es lista', { condiciones: 'cronica' }],
     ['nota demasiado larga', { nota_condicion: 'n'.repeat(501) }],
     [

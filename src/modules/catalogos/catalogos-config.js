@@ -39,4 +39,7 @@ export const CATALOGOS = {
   'tipos-alerta': {},
   'tipos-indicacion': {},
   'metodos-pago': {},
+  unidades: {},
+  parentescos: {},
+  'condiciones-generales': {},
 };

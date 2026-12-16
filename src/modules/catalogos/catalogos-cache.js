@@ -20,6 +20,9 @@ export function createTtlCache({ ttlMs = CATALOGO_TTL_MS, maxEntries = 500, now 
   }
 
   return {
+    clear() {
+      entradas.clear();
+    },
     async get(clave, cargar) {
       const ahora = now();
       const existente = entradas.get(clave);

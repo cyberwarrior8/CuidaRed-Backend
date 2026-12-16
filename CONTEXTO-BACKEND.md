@@ -504,7 +504,7 @@ La regla de conflicto documentada es **Last-Write-Wins por marca de modificació
 
 ### 10.2 Implementación conectada
 
-Desde el 19/11/2026, las capturas de visitas autorizadas de Organización se guardan por usuario en IndexedDB. Se recuperan en el mismo navegador al volver a abrir CuidaRed con la misma identidad. El alta y los cambios de estado de necesidades se conservan en memoria de la pestaña y se limpian al terminar la sesión o cambiar de usuario. Cada operación lleva un UUID, cuenta, registro y marca UTC. El servidor revalida autorización y alcance, bloquea la ocurrencia al escribir y responde por operación en lotes de hasta 25. Los empates favorecen al servidor. [Contrato de sincronización](docs/contratos/sync.md).
+Desde el 19/11/2026, las capturas de visitas autorizadas de Organización se guardan por usuario en IndexedDB. Se recuperan en el mismo navegador al volver a abrir CuidaRed con la misma identidad. Desde la corrección aprobada el 04/12/2026, el alta y los cambios de estado de necesidades también se confirman en IndexedDB antes de informar que se guardaron. Se recuperan solo para la misma identidad, conservando su UUID, hasta recibir confirmación de sincronización o descarte explícito. Cada operación lleva un UUID, cuenta, registro y marca UTC. El servidor revalida autorización y alcance, bloquea la ocurrencia al escribir y responde por operación en lotes de hasta 25. Los empates favorecen al servidor. [Contrato de sincronización](docs/contratos/sync.md).
 
 ## 11. Seguridad, privacidad y auditoría
 
@@ -646,7 +646,7 @@ Fecha de las once confirmaciones: **24 de octubre de 2026**. Autoridad: respuest
 
 ### 15.2 Preguntas que siguen abiertas
 
-El 14/11/2026 el usuario confirmó las reglas de las secciones 7.3, 7.6 y 7.7 para estas fases. También confirmó reutilizar la cola en memoria de la pestaña para registrar necesidades y cambiar su estado sin conexión, con permisos de escritura y sincronización vigentes al enviar. Las preguntas históricas de la tabla solo siguen abiertas para los aspectos que esas decisiones no cubren.
+El 14/11/2026 el usuario confirmó las reglas de las secciones 7.3, 7.6 y 7.7 para estas fases. También confirmó reutilizar la cola en memoria de la pestaña para registrar necesidades y cambiar su estado sin conexión, con permisos de escritura y sincronización vigentes al enviar. El 04/12/2026 se aprobó reemplazar la retención temporal de necesidades por persistencia por usuario en IndexedDB, como las visitas. Las preguntas históricas de la tabla solo siguen abiertas para los aspectos que esas decisiones no cubren.
 
 El 15/11/2026 el usuario confirmó que la persistencia de Necesidades debe guardar el decimal recibido sin redondearlo a dos cifras y admitir unidades de hasta 64 caracteres. El [contrato de necesidades](docs/contratos/necesidades.md) y CUIDARED-009 registran esta decisión.
 
